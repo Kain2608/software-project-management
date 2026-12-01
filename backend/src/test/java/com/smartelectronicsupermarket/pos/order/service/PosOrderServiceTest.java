@@ -247,6 +247,36 @@ class PosOrderServiceTest {
         assertThat(response.totalAmount()).isEqualByComparingTo("1500000");
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({
+            "store,false", "actor,false", "channel,false",
+            "store,true", "actor,true", "channel,true"
+    })
+    void rejectsOtherReplayContextBeforeReadingItems(String mismatch, boolean insertConflict) {
+        when(dataAccess.hasCheckoutPermission(ACTOR_ID, STORE_ID)).thenReturn(true);
+        when(dataAccess.isWarehouseInStore(WAREHOUSE_ID, STORE_ID)).thenReturn(true);
+        var order = new PosOrderRecord(ORDER_ID, "SO-OTHER", IDEMPOTENCY_KEY,
+                mismatch.equals("store") ? UUID.randomUUID() : STORE_ID, WAREHOUSE_ID, null,
+                mismatch.equals("channel") ? "ONLINE" : "POS", "DRAFT", BigDecimal.ZERO,
+                mismatch.equals("actor") ? UUID.randomUUID() : ACTOR_ID, Instant.now(), null);
+        var lookup = when(dataAccess.findOrderByIdempotencyKey(IDEMPOTENCY_KEY));
+        if (insertConflict) {
+            lookup.thenReturn(Optional.empty()).thenReturn(Optional.of(order));
+            when(dataAccess.findActiveProduct(PRODUCT_ID_1)).thenReturn(
+                    new CatalogProductRecord(PRODUCT_ID_1, "SKU-001", "Product 1", BigDecimal.ONE, true));
+            when(dataAccess.createOrderIfAbsent(any(), any(), eq(IDEMPOTENCY_KEY), eq(STORE_ID),
+                    eq(WAREHOUSE_ID), any(), eq(ACTOR_ID), any())).thenReturn(Optional.empty());
+        } else {
+            lookup.thenReturn(Optional.of(order));
+        }
+        var request = new CreatePosOrderRequest(STORE_ID, WAREHOUSE_ID, null, IDEMPOTENCY_KEY,
+                List.of(new PosOrderItemRequest(PRODUCT_ID_1, 1)));
+
+        assertThatThrownBy(() -> service.createDraftOrder(request, ACTOR_ID))
+                .isInstanceOf(ResourceConflictException.class).hasMessageContaining("another order context");
+        verify(dataAccess, never()).findOrderItems(any());
+    }
+
     @Test
     void reserveOrder_throwsNotFoundWhenOrderMissing() {
         when(dataAccess.findOrderById(ORDER_ID)).thenReturn(Optional.empty());

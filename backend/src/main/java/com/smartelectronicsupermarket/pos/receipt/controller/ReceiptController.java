@@ -47,12 +47,17 @@ public class ReceiptController {
                                 item.productId(),
                                 item.deviceId(),
                                 maskSerial(item.serial()),
-                                toMinor(item.unitPrice())))
+                                toMinor(item.unitPrice()),
+                                item.sku(),
+                                item.productName()))
                         .toList(),
                 "VND",
                 toMinor(receipt.totalAmount()),
                 receipt.paidAt(),
-                lookupQrToken);
+                lookupQrToken,
+                receipt.orderCode(),
+                receipt.storeCode(),
+                receipt.invoiceNumber());
     }
 
     private static long toMinor(BigDecimal amount) {

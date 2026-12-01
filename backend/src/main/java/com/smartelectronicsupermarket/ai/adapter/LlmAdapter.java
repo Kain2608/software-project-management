@@ -8,9 +8,19 @@ public interface LlmAdapter {
     String getProviderName();
 
     /** Returns SKU + reason only. Price, stock and identifiers are resolved from the database. */
-    List<CrossSellCandidate> generateCrossSell(List<String> skuIds, String storeId);
+    CallResult generateCrossSell(List<String> skuIds, String storeId);
 
-    LlmCallLog getLastCallLog();
+    String modelVersion();
+
+    default boolean isExternalProvider() {
+        return false;
+    }
+
+    record CallResult(List<CrossSellCandidate> candidates, LlmCallLog callLog) {
+        public CallResult {
+            candidates = List.copyOf(candidates);
+        }
+    }
 
     record LlmCallLog(
             String provider,

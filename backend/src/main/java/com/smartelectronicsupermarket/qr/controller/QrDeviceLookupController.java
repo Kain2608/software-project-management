@@ -43,6 +43,11 @@ public class QrDeviceLookupController {
                 device.warrantyStatus(),
                 device.warrantyStartsOn(),
                 device.warrantyEndsOn(),
-                device.policyName());
+                device.policyName(),
+                device.productName(),
+                device.sku(),
+                device.warrantyMonths(),
+                device.requiresInstallation(),
+                device.soldAt());
     }
 }

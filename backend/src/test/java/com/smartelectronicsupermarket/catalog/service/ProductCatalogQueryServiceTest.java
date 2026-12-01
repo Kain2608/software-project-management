@@ -97,6 +97,50 @@ class ProductCatalogQueryServiceTest {
         verifyNoInteractions(commandService);
     }
 
+    @Test
+    void scopedListAcceptsOnlyRequestedCatalogReadPermission() {
+        UUID store = UUID.randomUUID();
+        UUID otherStore = UUID.randomUUID();
+        ProductCatalogRecord product = product(true, 4);
+        when(permissionChecker.hasPermission(ACTOR_ID, "catalog.read", store)).thenReturn(true);
+        when(dataAccess.listProducts("TV", true, 20, 0)).thenReturn(List.of(product));
+        assertEquals(List.of(product), service.listProductsForStore(ACTOR_ID, "TV", true, 20, 0, store));
+        assertThrows(AccessDeniedException.class, () -> service.listProductsForStore(ACTOR_ID, "TV", true, 20, 0, otherStore));
+        assertThrows(AccessDeniedException.class, () -> service.listProducts(ACTOR_ID, "TV", true, 20, 0));
+        assertThrows(IllegalArgumentException.class, () -> service.listProductsForStore(ACTOR_ID, "TV", true, 20, 0, null));
+        verify(dataAccess).listProducts("TV", true, 20, 0);
+    }
+
+    @Test
+    void scopedFindByIdAcceptsOnlyRequestedCatalogReadPermission() {
+        UUID store = UUID.randomUUID();
+        UUID otherStore = UUID.randomUUID();
+        ProductCatalogRecord product = product(true, 4);
+        when(permissionChecker.hasPermission(ACTOR_ID, "catalog.read", store)).thenReturn(true);
+        when(dataAccess.findById(PRODUCT_ID)).thenReturn(Optional.of(product));
+
+        assertEquals(Optional.of(product), service.findByIdForStore(ACTOR_ID, PRODUCT_ID, store));
+        assertThrows(AccessDeniedException.class, () -> service.findByIdForStore(ACTOR_ID, PRODUCT_ID, otherStore));
+        assertThrows(AccessDeniedException.class, () -> service.findById(ACTOR_ID, PRODUCT_ID));
+        assertThrows(IllegalArgumentException.class, () -> service.findByIdForStore(ACTOR_ID, PRODUCT_ID, null));
+    }
+
+    @Test
+    void listWithBrandAndCategoryForwardsFiltersWithinAuthorizedScope() {
+        UUID store = UUID.randomUUID();
+        UUID brandId = UUID.fromString("00000000-0000-0000-0000-000000000403");
+        UUID categoryId = UUID.fromString("00000000-0000-0000-0000-000000000404");
+        ProductCatalogRecord product = product(true, 4);
+        when(permissionChecker.hasPermission(ACTOR_ID, "catalog.read", null)).thenReturn(true);
+        when(permissionChecker.hasPermission(ACTOR_ID, "catalog.read", store)).thenReturn(true);
+        when(dataAccess.listProducts("TV", true, brandId, categoryId, 20, 0)).thenReturn(List.of(product));
+
+        assertEquals(List.of(product), service.listProducts(ACTOR_ID, "TV", true, brandId, categoryId, 20, 0));
+        assertEquals(
+                List.of(product),
+                service.listProductsForStore(ACTOR_ID, "TV", true, brandId, categoryId, 20, 0, store));
+    }
+
     private static ProductCatalogRecord product(boolean active, int revision) {
         return new ProductCatalogRecord(
                 PRODUCT_ID,

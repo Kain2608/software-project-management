@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 
-import { abbreviateQrToken, formatWarrantyQrPayload, validateQrPayload } from './qrPayload.js'
+import {
+  abbreviateQrToken,
+  formatWarrantyQrPayload,
+  maskDeviceSerial,
+  validateQrPayload,
+} from './qrPayload.js'
 import {
   BinaryBitmap,
   HybridBinarizer,
@@ -52,6 +57,13 @@ test('rejects an external URL', () => {
 
 test('abbreviates a token without exposing the full value in the result card', () => {
   assert.equal(abbreviateQrToken(TOKEN), '123e4567…174000')
+})
+
+test('maskDeviceSerial masks leading characters per security policy', () => {
+  assert.equal(maskDeviceSerial('DEMO-TV-001'), '****-001')
+  assert.equal(maskDeviceSerial('A1'), '****A1')
+  assert.equal(maskDeviceSerial(''), '—')
+  assert.equal(maskDeviceSerial(null), '—')
 })
 
 test('formatWarrantyQrPayload formats canonical UUID token into SASMS:DEVICE prefix', () => {

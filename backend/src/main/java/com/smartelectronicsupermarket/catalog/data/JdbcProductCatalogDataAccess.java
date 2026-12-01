@@ -40,6 +40,21 @@ public class JdbcProductCatalogDataAccess implements ProductCatalogDataAccess {
             LIMIT ? OFFSET ?
             """;
 
+    private static final String LIST_PRODUCTS_FILTERED_SQL = """
+            SELECT p.id, p.sku, p.brand_id, p.category_id, p.name,
+                   p.specifications::text, p.list_price, p.warranty_months,
+                   p.is_active, p.revision, p.updated_at
+            FROM sasms.products p
+            WHERE (CAST(? AS boolean) IS NULL OR p.is_active = CAST(? AS boolean))
+              AND (CAST(? AS text) IS NULL
+                   OR p.sku ILIKE ('%' || CAST(? AS text) || '%')
+                   OR p.name ILIKE ('%' || CAST(? AS text) || '%'))
+              AND (CAST(? AS uuid) IS NULL OR p.brand_id = CAST(? AS uuid))
+              AND (CAST(? AS uuid) IS NULL OR p.category_id = CAST(? AS uuid))
+            ORDER BY p.name ASC, p.id ASC
+            LIMIT ? OFFSET ?
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public JdbcProductCatalogDataAccess(JdbcTemplate jdbcTemplate) {
@@ -70,6 +85,33 @@ public class JdbcProductCatalogDataAccess implements ProductCatalogDataAccess {
                 query,
                 query,
                 query,
+                limit,
+                offset);
+    }
+
+    @Override
+    public List<ProductCatalogRecord> listProducts(
+            String query,
+            Boolean active,
+            UUID brandId,
+            UUID categoryId,
+            int limit,
+            int offset) {
+        if (brandId == null && categoryId == null) {
+            return listProducts(query, active, limit, offset);
+        }
+        return jdbcTemplate.query(
+                LIST_PRODUCTS_FILTERED_SQL,
+                (resultSet, rowNumber) -> mapProduct(resultSet),
+                active,
+                active,
+                query,
+                query,
+                query,
+                brandId,
+                brandId,
+                categoryId,
+                categoryId,
                 limit,
                 offset);
     }

@@ -1,0 +1,78 @@
+.shop {
+  --shop-ink: #15223b;
+  min-height: 100dvh;
+  color: var(--shop-ink);
+  background: #f2f5fa;
+  font-family: inherit;
+  line-height: 1.55;
+}
+.shop * { box-sizing: border-box; }
+.shop-inner { width: min(100% - 40px, 1120px); margin-inline: auto; }
+.shop-header { background: #fff; border-bottom: 1px solid #dce4ef; }
+.shop-header .shop-inner,
+.shop-header nav,
+.shop-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.shop-header .shop-inner { justify-content: space-between; min-height: 70px; padding-block: 10px; }
+.shop-main { padding-block: 44px 72px; overflow-wrap: anywhere; }
+.shop button, .shop input, .shop select, .shop textarea { font: inherit; }
+.shop button {
+  color: #173251; background: #fff; border: 1px solid #c6d3e3; border-radius: 8px;
+  padding: 9px 15px; min-height: 44px; cursor: pointer; font-weight: 650;
+}
+.shop button[aria-current="page"] { color: #1048a4; background: #eaf1ff; border-color: #adc5ee; }
+.shop button:disabled { color: #556579; background: #e5eaf1; cursor: default; }
+.shop .shop-primary:not(:disabled) { color: #fff; background: #104eaf; border-color: #104eaf; }
+.shop .shop-primary:hover:not(:disabled) { background: #0d3c85; }
+.shop :focus-visible { outline: 3px solid #2c73cf; outline-offset: 3px; }
+.shop .shop-brand { font-size: 1.55rem; color: #1048a4; border: 0; padding-left: 0; letter-spacing: -.045em; }
+.shop h1, .shop h2 { margin-block: 0 .55em; letter-spacing: -.025em; line-height: 1.18; }
+.shop h1 { font-size: clamp(1.8rem, 4vw, 3rem); }
+.shop h2 { font-size: clamp(1.05rem, 2vw, 1.35rem); }
+.shop p { margin-block: .65em; }
+.shop-hero {
+  display: grid; justify-items: start; align-content: center; min-height: 460px;
+  border-radius: 24px; padding: clamp(22px, 7vw, 84px); color: #fff;
+  background: linear-gradient(126deg, #101d32, #183764 80%);
+}
+.shop-hero h1 { max-width: 15ch; font-size: clamp(2.4rem, 7vw, 5rem); }
+.shop-hero p { max-width: 42ch; }
+.shop-hero button { margin-top: 20px; }
+.shop-grid, .shop-orders, .shop-lines { list-style: none; padding: 0; }
+.shop-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 16px; }
+.shop-orders { display: grid; gap: 12px; }
+.shop-card, .shop-state {
+  background: #fff; border: 1px solid #dce4ef; border-radius: 16px;
+  padding: clamp(16px, 3vw, 30px); box-shadow: 0 5px 16px rgb(19 39 75 / .055);
+}
+.shop-meta { color: #415570; font-size: .88rem; }
+.shop-search { max-width: 680px; margin-bottom: 20px; }
+.shop-search div { display: flex; gap: 8px; }
+.shop input, .shop select, .shop textarea {
+  width: 100%; min-width: 0; background: white; color: #15223b; border: 1px solid #a9b9ce;
+  padding: 9px 12px; border-radius: 8px; min-height: 44px;
+}
+.shop-form { max-width: 680px; display: grid; gap: 12px; justify-items: start; }
+.shop-form label { width: 100%; }
+.shop-detail { max-width: 810px; }
+.shop dl { display: grid; gap: 8px; }
+.shop dl div, .shop-lines li { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-content: space-between; }
+.shop dd { margin: 0; font-weight: 650; }
+.shop-lines li { padding-block: 9px; border-bottom: 1px solid #dce4ef; align-items: center; }
+.shop-payment { padding: 16px; margin-block: 18px; border: 1px solid #aec7ed; border-radius: 12px; background: #edf4ff; }
+.shop-payment .shop-actions { margin-top: 10px; }
+.shop .shop-order-code { font: 700 clamp(.8rem, 2.9vw, 1.15rem)/1.4 ui-monospace, monospace; letter-spacing: 0; }
+.shop dialog.shop-dialog {
+  position: fixed; inset: 0; margin: auto; width: min(480px, calc(100% - 28px));
+  height: fit-content; max-height: 85vh; padding: 0; border: 0; border-radius: 16px; overflow: auto;
+}
+.shop dialog.shop-dialog::backdrop { background: rgb(15 25 43 / .6); }
+.shop-skip { position: fixed; top: 0; left: 8px; transform: translateY(-110%); background: #fff; z-index: 2; padding: 8px; }
+.shop-skip:focus { transform: none; }
+@media (max-width: 560px) {
+  .shop-inner { width: calc(100% - 28px); }
+  .shop-main { padding-block: 26px 50px; }
+  .shop-header nav { gap: 4px; }
+  .shop-header nav button { padding-inline: 8px; font-size: .875rem; }
+  .shop-hero { min-height: 360px; }
+  .shop-search div { flex-wrap: wrap; }
+}

@@ -7,12 +7,13 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node --test src/app/authContext.test.js src/features/qr/qrPayload.test.js src/features/qr/qrApi.test.js src/features/pos/posApi.test.js src/features/pos/aiPosService.test.js src/features/pos/posCartModel.test.js src/features/pos/posCartApi.test.js src/features/pos/posCartContext.test.js src/features/deviceHistory/deviceHistoryApi.test.js src/features/dashboard/dashboardApi.test.js src/features/dashboard/dashboardView.test.js",
+    "test": "node --test src/app/authContext.test.js src/app/employeeOidc.test.js src/features/qr/qrPayload.test.js src/features/qr/qrApi.test.js src/features/pos/posApi.test.js src/features/pos/aiPosService.test.js src/features/pos/posCartModel.test.js src/features/pos/posCartApi.test.js src/features/pos/posCartContext.test.js src/features/pos/posCheckoutModel.test.js src/features/deviceHistory/deviceHistoryApi.test.js src/features/inventory/inventoryOverviewApi.test.js src/features/catalog/catalogApi.test.js src/features/inbound/receivingApi.test.js src/features/dashboard/dashboardApi.test.js src/features/dashboard/dashboardView.test.js src/features/online/onlineOrderPolicy.test.js src/features/online/onlineOrderApi.test.js src/features/orders/orderManagementApi.test.js src/features/logistics/logisticsApi.test.js src/features/warranty/warrantyApi.test.js src/features/notifications/notificationsApi.test.js",
     "test:qr": "node --test src/features/qr/qrPayload.test.js src/features/qr/qrApi.test.js"
   },
   "dependencies": {
     "@zxing/browser": "0.1.5",
     "axios": "^1.7.7",
+    "oauth4webapi": "3.8.8",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },

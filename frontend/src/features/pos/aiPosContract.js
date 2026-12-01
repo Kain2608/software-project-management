@@ -72,6 +72,7 @@ export function reconcileSuggestion(candidate, product, stock, warehouseId) {
     listPrice: price,
     availableQuantity: row.sellable_count,
     reason: typeof candidate.reason === 'string' ? candidate.reason.slice(0, 200) : '',
+    matchType: candidate.match_type === 'IN_STOCK_ONLY' ? 'IN_STOCK_ONLY' : 'COMPATIBLE',
     // Never infer serial policy from the AI-provided boolean or category name.
     requiresServerValidation: true,
   }

@@ -58,7 +58,14 @@ class AiCrossSellControllerTest {
         cacheManager = new AiCacheManager();
         permissionChecker = mock(PermissionChecker.class);
         dataAccess = mock(AiCrossSellDataAccess.class);
-        service = new AiCrossSellService(new OpenAiAdapter(), new GeminiAdapter(),
+        service = new AiCrossSellService(new OpenAiAdapter() {
+                    @Override public boolean isExternalProvider() { return true; }
+                    @Override public String modelVersion() { return "scripted-fixture-v1"; }
+                    @Override public CallResult generateCrossSell(List<String> skus, String store) {
+                        return new CallResult(super.generateCrossSell(skus, store).candidates(),
+                                new LlmCallLog(getProviderName(), modelVersion(), 0, 0, 0, true, null));
+                    }
+                }, new GeminiAdapter(),
                 new AiRuleFallbackEngine(), cacheManager, permissionChecker, dataAccess);
 
         when(permissionChecker.hasPermission(ACTOR, "ai.use", STORE)).thenReturn(true);
@@ -246,7 +253,9 @@ class AiCrossSellControllerTest {
                 .andExpect(jsonPath("$.provider_tested", is("GEMINI")))
                 .andExpect(jsonPath("$.candidates[0].sku", is("ACC-GEN-ESSENTIAL")))
                 .andExpect(jsonPath("$.candidates[0].list_price").doesNotExist())
-                .andExpect(jsonPath("$.call_log.modelVersion", is("gemini-2.5-flash")));
+                .andExpect(jsonPath("$.call_log.provider", is("MOCK")))
+                .andExpect(jsonPath("$.call_log.modelVersion", is("mock-gemini-v1")))
+                .andExpect(jsonPath("$.call_log.promptTokens", is(0)));
     }
 
     @Test
@@ -264,7 +273,7 @@ class AiCrossSellControllerTest {
         mockMvc.perform(post("/api/v1/ai/events").with(actor(ACTOR))
                         .contentType(MediaType.APPLICATION_JSON).content(shownJson))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("RECORDED")));
+                .andExpect(jsonPath("$.status", is("UNTRACKED")));
 
         String acceptedJson = """
                 {
@@ -279,7 +288,7 @@ class AiCrossSellControllerTest {
         mockMvc.perform(post("/api/v1/ai/events").with(actor(ACTOR))
                         .contentType(MediaType.APPLICATION_JSON).content(acceptedJson))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("RECORDED")));
+                .andExpect(jsonPath("$.status", is("UNTRACKED")));
     }
 
     @Test
@@ -294,5 +303,24 @@ class AiCrossSellControllerTest {
         mockMvc.perform(post("/api/v1/ai/events").with(actor(ACTOR))
                         .contentType(MediaType.APPLICATION_JSON).content(invalidJson))
                 .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void recordEventDeniesUnauthorizedStoreScope() throws Exception {
+        when(permissionChecker.hasPermission(ACTOR, "ai.use", STORE)).thenReturn(false);
+        String body = """
+                {
+                    "event_type": "SHOWN",
+                    "sku_ids": ["DEMO-HDMI"],
+                    "store_id": "%s",
+                    "warehouse_id": "%s",
+                    "source": "RULE_FALLBACK"
+                }
+                """.formatted(STORE, WAREHOUSE);
+
+        mockMvc.perform(post("/api/v1/ai/events").with(actor(ACTOR))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code", is("FORBIDDEN_SCOPE")));
     }
 }

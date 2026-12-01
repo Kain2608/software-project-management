@@ -2,21 +2,18 @@ package com.smartelectronicsupermarket.ai.adapter;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import com.smartelectronicsupermarket.ai.MockAiOnly;
 import com.smartelectronicsupermarket.ai.dto.CrossSellCandidate;
 
 @Component
+@MockAiOnly
 public class GeminiAdapter implements LlmAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(GeminiAdapter.class);
-    private static final String MODEL_NAME = "gemini-2.5-flash";
-
-    private final AtomicReference<LlmCallLog> lastCallLog = new AtomicReference<>(
-            new LlmCallLog("GEMINI", MODEL_NAME, 0, 0, 0, true, null)
-    );
+    private static final String MODEL_NAME = "mock-gemini-v1";
 
     @Override
     public String getProviderName() {
@@ -24,10 +21,8 @@ public class GeminiAdapter implements LlmAdapter {
     }
 
     @Override
-    public List<CrossSellCandidate> generateCrossSell(List<String> skuIds, String storeId) {
+    public CallResult generateCrossSell(List<String> skuIds, String storeId) {
         long start = System.currentTimeMillis();
-        log.info("[GeminiAdapter] Initiating cross-sell generation via Gemini 2.5 Flash for {} cart SKUs, store: {}",
-                skuIds.size(), storeId);
 
         List<CrossSellCandidate> items = new ArrayList<>();
         for (String sku : skuIds) {
@@ -53,18 +48,12 @@ public class GeminiAdapter implements LlmAdapter {
         }
 
         long duration = System.currentTimeMillis() - start;
-        int promptTokens = 290 + (skuIds.size() * 40);
-        int completionTokens = items.size() * 26;
-
-        LlmCallLog callLog = new LlmCallLog("GEMINI", MODEL_NAME, duration, promptTokens, completionTokens, true, null);
-        lastCallLog.set(callLog);
-        log.info("[GeminiAdapter] Completed generation: {} candidates, took {}ms", items.size(), duration);
-
-        return items;
+        log.debug("Mock cross-sell generated {} candidates", items.size());
+        return new CallResult(items, new LlmCallLog("MOCK", modelVersion(), duration, 0, 0, true, null));
     }
 
     @Override
-    public LlmCallLog getLastCallLog() {
-        return lastCallLog.get();
+    public String modelVersion() {
+        return MODEL_NAME;
     }
 }

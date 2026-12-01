@@ -21,11 +21,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import com.smartelectronicsupermarket.ai.adapter.GeminiAdapter;
 import com.smartelectronicsupermarket.ai.adapter.LlmAdapter;
 import com.smartelectronicsupermarket.ai.adapter.OpenAiAdapter;
 import com.smartelectronicsupermarket.ai.data.AiCrossSellDataAccess;
+import com.smartelectronicsupermarket.ai.data.AiInteractionDataAccess;
 import com.smartelectronicsupermarket.ai.data.AiCrossSellDataAccess.VerifiedProduct;
 import com.smartelectronicsupermarket.ai.data.AiRecommendationRecorder;
 import com.smartelectronicsupermarket.ai.dto.CartItemInput;
@@ -78,17 +81,25 @@ public class AiCrossSellService {
                 return thread;
             });
     private volatile String activeProvider = "OPENAI"; // OPENAI or GEMINI
+    private AiInteractionDataAccess interactions;
+    private boolean trackInteractions;
 
     @Autowired
     public AiCrossSellService(
-            OpenAiAdapter openAiAdapter,
-            GeminiAdapter geminiAdapter,
+            java.util.Optional<OpenAiAdapter> openAiAdapter,
+            java.util.Optional<GeminiAdapter> geminiAdapter,
             AiRuleFallbackEngine ruleFallbackEngine,
             AiCacheManager cacheManager,
             PermissionChecker permissionChecker,
             AiCrossSellDataAccess dataAccess) {
-        this(openAiAdapter, geminiAdapter, ruleFallbackEngine, cacheManager, permissionChecker, dataAccess,
+        this(openAiAdapter.orElse(null), geminiAdapter.orElse(null), ruleFallbackEngine, cacheManager, permissionChecker, dataAccess,
                 new AiCircuitBreaker());
+    }
+
+    public AiCrossSellService(
+            OpenAiAdapter openAiAdapter, GeminiAdapter geminiAdapter, AiRuleFallbackEngine ruleFallbackEngine,
+            AiCacheManager cacheManager, PermissionChecker permissionChecker, AiCrossSellDataAccess dataAccess) {
+        this(openAiAdapter, geminiAdapter, ruleFallbackEngine, cacheManager, permissionChecker, dataAccess, new AiCircuitBreaker());
     }
 
     public AiCrossSellService(
@@ -149,32 +160,43 @@ public class AiCrossSellService {
 
         // 4. Candidate SKUs (cache -> AI -> rule fallback). Never prices or stock.
         LlmAdapter adapter = currentAdapter();
-        String cacheKey = "ai:crosssell:v1:" + RULES_VERSION + ":" + adapter.getLastCallLog().modelVersion()
-                + ":" + warehouseId + ":" + String.join(",", new TreeSet<>(cartSkus))
-                + ":vi:" + request.limit();
-        List<CrossSellCandidate> cached = cacheManager.get(cacheKey);
-        String source;
-        String fallbackReason = "NONE";
+        String cacheKey = null;
+        String source = "RULE_FALLBACK";
+        String fallbackReason = "NO_EXTERNAL_PROVIDER";
         List<CrossSellCandidate> candidates;
-        if (cached != null && !cached.isEmpty()) {
-            candidates = cached;
-            source = "CACHE";
-        } else {
-            // Concurrent misses for the same key share one model call (single-flight), then fall back together.
-            LlmOutcome outcome = singleFlight.run(cacheKey, () -> lead(adapter, cacheKey, cartSkus, storeId),
-                    new LlmOutcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS"), TIMEOUT_LIMIT_MS + 500);
-            if (outcome.candidates() != null && !outcome.candidates().isEmpty()) {
-                candidates = outcome.candidates();
-                source = outcome.fromCache() ? "CACHE" : "AI";
+        boolean cacheCandidatesAfterVerify = false;
+        if (adapter != null && adapter.isExternalProvider()) {
+            String key = "ai:crosssell:v1:" + RULES_VERSION + ":" + adapter.getProviderName()
+                    + ":" + adapter.modelVersion() + ":" + warehouseId + ":" + String.join(",", new TreeSet<>(cartSkus))
+                    + ":vi:" + request.limit();
+            cacheKey = key;
+            List<CrossSellCandidate> cached = cacheManager.get(key);
+            if (cached != null && !cached.isEmpty()) {
+                candidates = cached;
+                source = "CACHE";
+                fallbackReason = "NONE";
             } else {
-                candidates = ruleFallbackEngine.generateFallbackCandidates(cartSkus);
-                source = "RULE_FALLBACK";
-                fallbackReason = outcome.reason();
+                LlmOutcome outcome = singleFlight.run(key, () -> lead(adapter, key, cartSkus, storeId),
+                        new LlmOutcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS"), TIMEOUT_LIMIT_MS + 500);
+                if (outcome.candidates() != null && !outcome.candidates().isEmpty()) {
+                    candidates = outcome.candidates();
+                    source = outcome.fromCache() ? "CACHE" : "AI";
+                    fallbackReason = "NONE";
+                    cacheCandidatesAfterVerify = !outcome.fromCache();
+                } else {
+                    candidates = ruleFallbackEngine.generateFallbackCandidates(cartSkus);
+                    fallbackReason = outcome.reason();
+                }
             }
+        } else {
+            candidates = ruleFallbackEngine.generateFallbackCandidates(cartSkus);
         }
 
         // 5. Verify against the database; drop anything unknown, inactive, out of stock or already in cart.
         List<CrossSellItem> verified = verify(candidates, cartSkus, warehouseId, request.limit());
+        if (cacheCandidatesAfterVerify && !verified.isEmpty()) {
+            cacheManager.put(cacheKey, candidates);
+        }
         if (verified.isEmpty() && !"RULE_FALLBACK".equals(source)) {
             verified = verify(ruleFallbackEngine.generateFallbackCandidates(cartSkus), cartSkus, warehouseId,
                     request.limit());
@@ -183,14 +205,39 @@ public class AiCrossSellService {
                 fallbackReason = "AI_CANDIDATES_UNAVAILABLE";
             }
         }
+        if (verified.isEmpty()) {
+            verified = verifyCatalogFallback(cartSkus, warehouseId, request.limit());
+            if (!verified.isEmpty()) {
+                source = "RULE_FALLBACK";
+                if ("NONE".equals(fallbackReason)) {
+                    fallbackReason = "RULE_CATALOG_MATCH";
+                }
+            }
+        }
 
         recordAsync(cartProducts, verified, source, adapter);
 
         long tookMs = System.currentTimeMillis() - startTime;
         // Audit line for D55 section 8 / S2-08 evidence: source, latency, fallback reason; no PII or secrets.
         log.info("[AI-AUDIT] source={} latency_ms={} suggestions={} fallback_reason={} provider={} breaker={}",
-                source, tookMs, verified.size(), fallbackReason, adapter.getProviderName(), circuitBreaker.state());
-        return new CrossSellResult(verified, source, tookMs);
+                source, tookMs, verified.size(), fallbackReason, ("RULE_FALLBACK".equals(source) ? "RULE_FALLBACK" : adapter.getProviderName()), circuitBreaker.state());
+        Map<UUID, UUID> issued = Map.of();
+        if (trackInteractions && !verified.isEmpty()) {
+            try {
+                issued = interactions.issue(actorId, storeId, warehouseId,
+                        verified.stream().map(CrossSellItem::productId).toList(), source);
+            } catch (DataAccessException error) {
+                log.warn("Recommendation identifiers unavailable: {}", error.getClass().getSimpleName());
+            }
+        }
+        return new CrossSellResult(verified, source, tookMs, issued);
+    }
+
+    @Autowired
+    void configureInteractions(AiInteractionDataAccess interactions,
+            @Value("${sasms.features.ai-interactions.enabled:false}") boolean enabled) {
+        this.interactions = interactions;
+        this.trackInteractions = enabled;
     }
 
     /** Wired by Spring; tests that do not care about persistence keep the no-op recorder. */
@@ -213,7 +260,7 @@ public class AiCrossSellService {
             case "CACHE" -> "CACHE";
             default -> "RULE";
         };
-        String model = "RULE_FALLBACK".equals(source) ? "rules-" + RULES_VERSION : adapter.getLastCallLog().modelVersion();
+        String model = "RULE_FALLBACK".equals(source) ? "rules-" + RULES_VERSION : adapter.modelVersion();
         List<AiRecommendationRecorder.Row> rows = new ArrayList<>();
         for (UUID cartProduct : cartProducts.values()) {
             for (int rank = 0; rank < verified.size() && rows.size() < MAX_RECORDED_ROWS; rank++) {
@@ -245,7 +292,7 @@ public class AiCrossSellService {
         }
     }
 
-    /** Runs once per key at a time: re-check the cache, ask the breaker, call the model, cache a usable answer. */
+    /** Runs once per key at a time: re-check the cache, ask the breaker, call the model. */
     private LlmOutcome lead(LlmAdapter adapter, String cacheKey, List<String> cartSkus, UUID storeId) {
         List<CrossSellCandidate> again = cacheManager.get(cacheKey);
         if (again != null && !again.isEmpty()) {
@@ -255,11 +302,7 @@ public class AiCrossSellService {
             log.warn("[AiCrossSellService] Circuit breaker {} -> Fast fallback to Rule Engine", circuitBreaker.state());
             return new LlmOutcome(null, "CIRCUIT_OPEN");
         }
-        LlmOutcome outcome = callLlm(adapter, cartSkus, storeId);
-        if (outcome.candidates() != null && !outcome.candidates().isEmpty()) {
-            cacheManager.put(cacheKey, outcome.candidates());
-        }
-        return outcome;
+        return callLlm(adapter, cartSkus, storeId);
     }
 
     private LlmAdapter currentAdapter() {
@@ -267,10 +310,17 @@ public class AiCrossSellService {
     }
 
     private LlmOutcome callLlm(LlmAdapter adapter, List<String> cartSkus, UUID storeId) {
-        Future<List<CrossSellCandidate>> future = null;
+        Future<LlmAdapter.CallResult> future = null;
         try {
             future = llmExecutor.submit(() -> adapter.generateCrossSell(cartSkus, storeId.toString()));
-            List<CrossSellCandidate> result = future.get(TIMEOUT_LIMIT_MS, TimeUnit.MILLISECONDS);
+            LlmAdapter.CallResult call = future.get(TIMEOUT_LIMIT_MS, TimeUnit.MILLISECONDS);
+            if (call != null && (!call.callLog().success()
+                    || !adapter.getProviderName().equals(call.callLog().provider())
+                    || !adapter.modelVersion().equals(call.callLog().modelVersion()))) {
+                circuitBreaker.recordFailure();
+                return new LlmOutcome(null, "LLM_PROVENANCE_MISMATCH");
+            }
+            List<CrossSellCandidate> result = call == null ? null : call.candidates();
             circuitBreaker.recordSuccess();
             if (result == null || result.isEmpty()) {
                 return new LlmOutcome(null, "LLM_EMPTY_RESULT");
@@ -334,6 +384,49 @@ public class AiCrossSellService {
         return items;
     }
 
+    private List<CrossSellItem> verifyCatalogFallback(List<String> cartSkus, UUID warehouseId, int limit) {
+        List<VerifiedProduct> fallbackProducts = dataAccess.findFallbackSellableProducts(cartSkus, warehouseId, limit);
+        if (fallbackProducts == null || fallbackProducts.isEmpty()) {
+            return List.of();
+        }
+        List<CrossSellItem> items = new ArrayList<>();
+        for (VerifiedProduct product : fallbackProducts) {
+            if (product == null || cartSkus.contains(product.sku())) {
+                continue;
+            }
+            boolean serialized = isSerialized(product.categoryName());
+            boolean compatibleAccessory = !serialized && isAccessoryCategory(product.categoryName());
+            String matchType = compatibleAccessory ? "COMPATIBLE" : "IN_STOCK_ONLY";
+            String reason = compatibleAccessory
+                    ? "Phụ kiện tương thích còn tồn kho tại cửa hàng (Luật dự phòng SASMS)"
+                    : "Sản phẩm khác còn tồn kho tại cửa hàng (không thuộc nhóm phụ kiện)";
+            items.add(new CrossSellItem(
+                    product.productId(),
+                    product.sku(),
+                    product.name(),
+                    product.listPrice(),
+                    product.availableQuantity(),
+                    serialized,
+                    reason,
+                    matchType));
+            if (items.size() >= limit) {
+                break;
+            }
+        }
+        return items;
+    }
+
+    static boolean isAccessoryCategory(String categoryName) {
+        if (categoryName == null) {
+            return false;
+        }
+        String lower = categoryName.toLowerCase(Locale.ROOT);
+        return lower.contains("phụ kiện") || lower.contains("phu kien")
+                || lower.contains("accessory") || lower.contains("cáp")
+                || lower.contains("sạc") || lower.contains("giá treo")
+                || lower.contains("tai nghe");
+    }
+
     static boolean isSerialized(String categoryName) {
         if (categoryName == null) {
             return false;
@@ -373,7 +466,8 @@ public class AiCrossSellService {
     }
 
     public String getActiveProvider() {
-        return activeProvider;
+        LlmAdapter adapter = currentAdapter();
+        return adapter != null && adapter.isExternalProvider() ? adapter.getProviderName() : "RULE_FALLBACK";
     }
 
     public void setCircuitBreakerOpen(boolean open) {
@@ -390,20 +484,18 @@ public class AiCrossSellService {
     }
 
     /** Admin/diagnostic: raw adapter candidates, no price/stock, requires global ai.use. */
-    public List<CrossSellCandidate> simulate(UUID actorId, String provider, List<String> skuIds) {
+    public LlmAdapter.CallResult simulate(UUID actorId, String provider, List<String> skuIds) {
         if (!permissionChecker.hasPermission(actorId, AI_USE_PERMISSION, null)) {
             throw new AiScopeDeniedException("global ai.use is required");
         }
         LlmAdapter adapter = "GEMINI".equalsIgnoreCase(provider) ? geminiAdapter : openAiAdapter;
-        return adapter.generateCrossSell(skuIds, "simulate");
-    }
-
-    public LlmAdapter.LlmCallLog getLastOpenAiLog() {
-        return openAiAdapter.getLastCallLog();
-    }
-
-    public LlmAdapter.LlmCallLog getLastGeminiLog() {
-        return geminiAdapter.getLastCallLog();
+        if (adapter != null && !adapter.isExternalProvider()) {
+            return adapter.generateCrossSell(skuIds, "simulate");
+        }
+        long start = System.currentTimeMillis();
+        List<CrossSellCandidate> candidates = ruleFallbackEngine.generateFallbackCandidates(skuIds);
+        return new LlmAdapter.CallResult(candidates, new LlmAdapter.LlmCallLog(
+                "RULE_FALLBACK", "rules-" + RULES_VERSION, System.currentTimeMillis() - start, 0, 0, true, null));
     }
 
     /**
@@ -416,13 +508,20 @@ public class AiCrossSellService {
         if (request == null || request.eventType() == null || request.eventType().isBlank()) {
             throw new IllegalArgumentException("eventType is required and cannot be blank");
         }
+        if (request.storeId() != null
+                && !permissionChecker.hasPermission(actorId, AI_USE_PERMISSION, request.storeId())) {
+            throw new AiScopeDeniedException("ai.use is not granted for the requested store");
+        }
         String eventType = request.eventType().trim().toUpperCase();
         if (!"SHOWN".equals(eventType) && !"ACCEPTED".equals(eventType)) {
             throw new IllegalArgumentException("eventType must be SHOWN or ACCEPTED");
         }
-        log.info("[AI-EVENT] type={} actor={} store={} warehouse={} sku={} sku_count={} source={}",
-                eventType, actorId, request.storeId(), request.warehouseId(),
-                request.skuId(), (request.skuIds() != null ? request.skuIds().size() : 0),
-                request.source() != null ? request.source() : "UNKNOWN");
+        if (request.recommendationId() == null) return;
+        if (!trackInteractions) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Interaction ledger unavailable");
+        if (request.storeId() == null || request.warehouseId() == null) {
+            throw new IllegalArgumentException("store_id and warehouse_id are required");
+        }
+        interactions.record(actorId, request.storeId(), request.warehouseId(), request.recommendationId(), eventType);
     }
 }

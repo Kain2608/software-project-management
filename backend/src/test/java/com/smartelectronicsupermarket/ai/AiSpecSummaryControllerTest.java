@@ -68,7 +68,7 @@ class AiSpecSummaryControllerTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body(STORE.toString(), PRODUCT.toString())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status", is("SUCCESS")))
-                .andExpect(jsonPath("$.source", is("AI")))
+                .andExpect(jsonPath("$.source", is("MOCK")))
                 .andExpect(jsonPath("$.product_id", is(PRODUCT.toString())))
                 .andExpect(jsonPath("$.specifications.resolution", is("4K")))
                 .andExpect(jsonPath("$.disclaimer", containsString("chỉ mang tính tham khảo")));

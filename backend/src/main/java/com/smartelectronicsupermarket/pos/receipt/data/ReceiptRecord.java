@@ -10,5 +10,13 @@ public record ReceiptRecord(
         String status,
         BigDecimal totalAmount,
         OffsetDateTime paidAt,
-        List<ReceiptLineRecord> items) {
+        List<ReceiptLineRecord> items,
+        String orderCode,
+        String storeCode,
+        String invoiceNumber) {
+
+    public ReceiptRecord(UUID orderId, String status, BigDecimal totalAmount, OffsetDateTime paidAt,
+            List<ReceiptLineRecord> items) {
+        this(orderId, status, totalAmount, paidAt, items, null, null, null);
+    }
 }

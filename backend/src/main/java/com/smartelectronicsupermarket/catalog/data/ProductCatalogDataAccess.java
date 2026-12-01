@@ -15,6 +15,16 @@ public interface ProductCatalogDataAccess {
             int limit,
             int offset);
 
+    default List<ProductCatalogRecord> listProducts(
+            String query,
+            Boolean active,
+            UUID brandId,
+            UUID categoryId,
+            int limit,
+            int offset) {
+        return listProducts(query, active, limit, offset);
+    }
+
     UUID createProduct(
             UUID actorId,
             String sku,

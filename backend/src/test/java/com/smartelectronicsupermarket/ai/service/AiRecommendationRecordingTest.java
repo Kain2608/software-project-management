@@ -36,19 +36,27 @@ class AiRecommendationRecordingTest {
 
     private AiCrossSellService service;
     private AiCrossSellDataAccess dataAccess;
+    private PermissionChecker permissions;
     private final List<AiRecommendationRecorder.Row> recorded = new CopyOnWriteArrayList<>();
     private CountDownLatch written = new CountDownLatch(1);
 
     @BeforeEach
     void setUp() {
-        PermissionChecker permissions = mock(PermissionChecker.class);
+        permissions = mock(PermissionChecker.class);
         dataAccess = mock(AiCrossSellDataAccess.class);
         when(permissions.hasPermission(ACTOR, "ai.use", STORE)).thenReturn(true);
         when(dataAccess.warehouseBelongsToStore(WAREHOUSE, STORE)).thenReturn(true);
         when(dataAccess.findProductIdsBySku(anyCollection())).thenReturn(Map.of("PHONE-IP16-128", PHONE));
         when(dataAccess.findSellableProducts(anyCollection(), eq(WAREHOUSE))).thenReturn(List.of(
                 new VerifiedProduct(CASE, "ACC-CASE-IP16", "Op lung", new BigDecimal("455000.00"), 7, "Phu kien")));
-        service = new AiCrossSellService(new OpenAiAdapter(), new GeminiAdapter(), new AiRuleFallbackEngine(),
+        service = new AiCrossSellService(new OpenAiAdapter() {
+                    @Override public boolean isExternalProvider() { return true; }
+                    @Override public String modelVersion() { return "scripted-fixture-v1"; }
+                    @Override public CallResult generateCrossSell(List<String> skus, String store) {
+                        return new CallResult(super.generateCrossSell(skus, store).candidates(),
+                                new LlmCallLog(getProviderName(), modelVersion(), 0, 0, 0, true, null));
+                    }
+                }, new GeminiAdapter(), new AiRuleFallbackEngine(),
                 new AiCacheManager(), permissions, dataAccess);
         service.setRecommendationRecorder(rows -> {
             recorded.addAll(rows);
@@ -92,6 +100,26 @@ class AiRecommendationRecordingTest {
         assertEquals("RULE_FALLBACK", result.source());
         assertTrue(written.await(2, TimeUnit.SECONDS));
         assertEquals("RULE", recorded.get(0).source());
+    }
+
+    @Test
+    void evenOptedInMockDoesNotFeedOperationalRecommendations() throws Exception {
+        var adapter = org.mockito.Mockito.spy(new OpenAiAdapter());
+        var mockOnlyService = new AiCrossSellService(adapter, new GeminiAdapter(), new AiRuleFallbackEngine(),
+                new AiCacheManager(), permissions, dataAccess);
+        when(dataAccess.findSellableProducts(anyCollection(), eq(WAREHOUSE))).thenReturn(List.of(
+                new VerifiedProduct(CASE, "ACC-DEF-CASE", "Case", new BigDecimal("99000.00"), 3, "Accessory")));
+        mockOnlyService.setRecommendationRecorder(rows -> {
+            recorded.addAll(rows);
+            written.countDown();
+        });
+
+        assertEquals("RULE_FALLBACK", mockOnlyService.getActiveProvider());
+        assertEquals("RULE_FALLBACK", mockOnlyService.getCrossSellRecommendations(ACTOR, request()).source());
+        org.mockito.Mockito.verify(adapter, org.mockito.Mockito.never())
+                .generateCrossSell(org.mockito.ArgumentMatchers.anyList(), org.mockito.ArgumentMatchers.anyString());
+        assertTrue(written.await(2, TimeUnit.SECONDS));
+        assertEquals("RULE", recorded.getFirst().source());
     }
 
     @Test
