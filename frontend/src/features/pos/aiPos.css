@@ -1,25 +1,195 @@
-/* Shared D53 visual language for AI cross-selling, without changing its data contract. */
+/* SASMS POS Cross-Sell Advisory Strip */
 .cross-sell {
   min-width: 0;
-  margin: 0;
   padding: 20px 22px;
-  border: 1px solid #d7e5f3;
-  background: #f8fbff;
-  border-radius: 14px;
+  border: 1px solid var(--sasms-blue-100);
+  background: linear-gradient(180deg, #f8fbff 0%, #ffffff 100%);
+  border-radius: var(--sasms-radius-md);
+  box-shadow: var(--sasms-shadow-sm);
+  display: grid;
+  gap: 14px;
 }
-.cross-sell__heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
-.cross-sell__heading h3 { margin: 6px 0 0; color: #213c5a; font-size: 18px; }
-.cross-sell__heading .eyebrow { color: #47627f; font-size: 10px; }
-.cross-sell__tag { border-radius: 999px; padding: 6px 9px; background: #e4eefb; color: #275d94; font-size: 10px; font-weight: 700; }
-.cross-sell__status { margin: 18px 0; color: #55718c; font-size: 12px; line-height: 1.65; }
-.cross-sell__list { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 10px; }
-.cross-sell__item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px; border: 1px solid #dae2ec; border-radius: 10px; background: white; }
-.cross-sell__item > div { display: grid; gap: 6px; min-width: 0; }
-.cross-sell__item strong { color: #213c5a; font-size: 12px; }
-.cross-sell__item small { color: #647a91; font-size: 11px; overflow-wrap: anywhere; }
-.cross-sell__item span { font-weight: 700; color: #1f425f; font-size: 12px; }
-.cross-sell__item button { padding: 9px 12px; border: 0; border-radius: 9px; background: #1769c2; color: white; font-size: 12px; font-weight: 700; white-space: nowrap; }
-.cross-sell__item button:disabled { cursor: not-allowed; opacity: .55; }
-.cross-sell > small { display: block; margin-top: 12px; color: #647a91; font-size: 11px; line-height: 1.6; }
-@media (max-width: 500px) { .cross-sell__item { flex-direction: column; align-items: stretch; } .cross-sell__item button { width: 100%; } }
-@media print { .cross-sell { display: none !important; } }
+
+.cross-sell__heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.cross-sell__title {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cross-sell__title svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--sasms-blue-600);
+}
+
+.cross-sell__title h3 {
+  margin: 0 0 3px;
+  color: var(--sasms-ink-900);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cross-sell__title p {
+  margin: 0;
+  color: var(--sasms-ink-500);
+  font-size: 12px;
+}
+
+.cross-sell__tag {
+  padding: 4px 10px;
+  border-radius: var(--sasms-radius-pill);
+  border: 1px solid var(--sasms-blue-200);
+  background: var(--sasms-blue-50);
+  color: var(--sasms-blue-700);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.cross-sell__tag--muted {
+  border-color: var(--sasms-border);
+  background: var(--sasms-surface-muted);
+  color: var(--sasms-ink-500);
+}
+
+.cross-sell__skeletons {
+  display: grid;
+  gap: 10px;
+}
+
+.cross-sell__status {
+  margin: 0;
+  padding: 14px;
+  border-radius: var(--sasms-radius-sm);
+  border: 1px dashed var(--sasms-border-strong);
+  background: var(--sasms-surface);
+  color: var(--sasms-ink-500);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.cross-sell__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.cross-sell__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--sasms-border);
+  border-radius: var(--sasms-radius-sm);
+  background: var(--sasms-surface);
+  transition: border-color var(--sasms-transition);
+}
+
+.cross-sell__item:hover {
+  border-color: var(--sasms-blue-200);
+}
+
+.cross-sell__item-body {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.cross-sell__item-body strong {
+  color: var(--sasms-ink-900);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.cross-sell__item-body small {
+  color: var(--sasms-ink-500);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.cross-sell__item-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.cross-sell__price {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--sasms-blue-700);
+}
+
+.cross-sell__stock {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--sasms-success-text);
+}
+
+.cross-sell__match-pill {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: var(--sasms-radius-pill);
+  border: 1px solid var(--sasms-blue-200);
+  background: var(--sasms-blue-50);
+  color: var(--sasms-blue-700);
+}
+
+.cross-sell__match-pill--stock {
+  border-color: var(--sasms-border-strong);
+  background: var(--sasms-surface-muted);
+  color: var(--sasms-ink-700);
+}
+
+.cross-sell__item button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: var(--sasms-radius-sm);
+  background: var(--sasms-blue-600);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cross-sell__item button:hover:not(:disabled) {
+  background: var(--sasms-blue-700);
+}
+
+.cross-sell__item button:disabled {
+  background: #cbd5e1;
+  color: #475569;
+}
+
+@media (max-width: 500px) {
+  .cross-sell__item {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .cross-sell__item button {
+    justify-content: center;
+  }
+}
+
+@media print {
+  .cross-sell {
+    display: none !important;
+  }
+}

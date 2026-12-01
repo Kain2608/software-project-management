@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 
 import {
+  classifyCheckoutError,
   classifyPosError,
   completeCashPayment,
   createDraftOrder,
   getReceipt,
+  releaseDevice,
   reserveOrder,
   selectDevice,
 } from './posApi.js'
@@ -156,4 +158,38 @@ test('ignores a receipt response that completes after the authenticated context 
   assert.equal(request.signal.aborted, true)
   assert.equal(isRequestCurrentForContext(gate, request, oldContext, newContext), false)
   assert.equal(staleReceipt.order_id, 'old-session-order')
+})
+
+test('releaseDevice sends authenticated DELETE request', async () => {
+  await assert.rejects(() => releaseDevice({ orderId: 'ord-1', deviceId: 'dev-1' }, ''), /AUTHENTICATION_REQUIRED/)
+
+  let deletedPath = null
+  const mockClient = {
+    delete: async (path) => {
+      deletedPath = path
+      return { data: { device_id: 'dev-1', released: true } }
+    },
+  }
+  const res = await releaseDevice({ orderId: 'ord-1', deviceId: 'dev-1' }, 'jwt-token', undefined, mockClient)
+  assert.equal(deletedPath, '/v1/pos/orders/ord-1/devices/dev-1')
+  assert.equal(res.released, true)
+})
+
+test('classifyCheckoutError yields business-accurate step messages without receipt wording', () => {
+  const locked = classifyCheckoutError({ response: { status: 409, data: { code: 'DEVICE_LOCKED' } } }, 'device_selection')
+  assert.equal(locked.state, 'conflict')
+  assert.doesNotMatch(locked.message, /hóa đơn|PAID/i)
+  assert.match(locked.message, /Serial|đơn hàng khác/)
+
+  const missingSerial = classifyCheckoutError({ response: { status: 404 } }, 'device_selection')
+  assert.match(missingSerial.message, /Serial\/IMEI/)
+
+  const countMismatch = classifyCheckoutError(
+    { response: { status: 422, data: { message: 'Device count must equal line quantity' } } },
+    'reserving',
+  )
+  assert.match(countMismatch.message, /đủ số lượng Serial/)
+
+  const cashForbidden = classifyCheckoutError({ response: { status: 403 } }, 'payment')
+  assert.match(cashForbidden.message, /quyền bán hàng/)
 })

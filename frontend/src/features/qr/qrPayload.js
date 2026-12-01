@@ -26,6 +26,14 @@ export function abbreviateQrToken(qrToken) {
   return `${qrToken.slice(0, 8)}…${qrToken.slice(-6)}`
 }
 
+export function maskDeviceSerial(serial) {
+  if (typeof serial !== 'string' || serial.length === 0) {
+    return '—'
+  }
+  const visible = Math.min(4, serial.length)
+  return `****${serial.slice(-visible)}`
+}
+
 export function formatWarrantyQrPayload(qrToken) {
   if (typeof qrToken !== 'string' || !CANONICAL_UUID_PATTERN.test(qrToken.trim())) {
     throw new Error('qr_token phải là UUID canonical viết thường.')

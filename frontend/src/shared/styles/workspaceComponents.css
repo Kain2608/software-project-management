@@ -1,0 +1,415 @@
+/* Shared Enterprise Workspace Patterns for SASMS Phase 5 Modules */
+.sasms-panel {
+  padding: 24px;
+  border: 1px solid var(--sasms-border);
+  border-radius: var(--sasms-radius-md);
+  background: var(--sasms-surface);
+  box-shadow: var(--sasms-shadow-sm);
+  display: grid;
+  gap: 18px;
+}
+
+.sasms-panel__toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.sasms-panel__title-block {
+  display: grid;
+  gap: 4px;
+}
+
+.sasms-panel__title-block h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+  color: var(--sasms-ink-900);
+}
+
+.sasms-panel__title-block p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--sasms-ink-500);
+}
+
+.sasms-panel__controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sasms-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--sasms-radius-sm);
+  font-size: 13px;
+  line-height: 1.5;
+  border: 1px solid var(--sasms-border);
+  background: var(--sasms-surface-subtle);
+  color: var(--sasms-ink-700);
+}
+
+.sasms-banner--info {
+  border-color: var(--sasms-info-border);
+  background: var(--sasms-info-bg);
+  color: var(--sasms-info-text);
+}
+
+.sasms-banner--warn {
+  border-color: var(--sasms-warn-border);
+  background: var(--sasms-warn-bg);
+  color: var(--sasms-warn-text);
+}
+
+.sasms-banner--success {
+  border-color: var(--sasms-success-border);
+  background: var(--sasms-success-bg);
+  color: var(--sasms-success-text);
+}
+
+.sasms-banner--danger {
+  border-color: var(--sasms-danger-border);
+  background: var(--sasms-danger-bg);
+  color: var(--sasms-danger-text);
+}
+
+.sasms-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: var(--sasms-radius-pill);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  border: 1px solid var(--sasms-border);
+  background: var(--sasms-surface-subtle);
+  color: var(--sasms-ink-700);
+}
+
+.sasms-pill--success {
+  border-color: var(--sasms-success-border);
+  background: var(--sasms-success-bg);
+  color: var(--sasms-success-text);
+}
+
+.sasms-pill--warn {
+  border-color: var(--sasms-warn-border);
+  background: var(--sasms-warn-bg);
+  color: var(--sasms-warn-text);
+}
+
+.sasms-pill--danger {
+  border-color: var(--sasms-danger-border);
+  background: var(--sasms-danger-bg);
+  color: var(--sasms-danger-text);
+}
+
+.sasms-pill--info {
+  border-color: var(--sasms-info-border);
+  background: var(--sasms-info-bg);
+  color: var(--sasms-info-text);
+}
+
+.sasms-filter-bar {
+  display: grid;
+  grid-template-columns: minmax(200px, 1.4fr) repeat(auto-fit, minmax(150px, 0.7fr)) auto;
+  gap: 10px;
+  align-items: center;
+}
+
+.sasms-input,
+.sasms-select,
+.sasms-textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--sasms-border-strong);
+  border-radius: var(--sasms-radius-sm);
+  background: var(--sasms-surface);
+  color: var(--sasms-ink-900);
+  font: inherit;
+  font-size: 13px;
+}
+
+.sasms-textarea {
+  min-height: 76px;
+  resize: vertical;
+}
+
+.sasms-input:focus,
+.sasms-select:focus,
+.sasms-textarea:focus {
+  outline: none;
+  border-color: var(--sasms-blue-600);
+  box-shadow: var(--sasms-focus-ring);
+}
+
+.sasms-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: var(--sasms-radius-sm);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--sasms-border-strong);
+  background: var(--sasms-surface);
+  color: var(--sasms-ink-700);
+  transition: background var(--sasms-transition), border-color var(--sasms-transition);
+}
+
+.sasms-btn:hover:not(:disabled) {
+  background: var(--sasms-surface-muted);
+}
+
+.sasms-btn--primary {
+  border-color: transparent;
+  background: var(--sasms-blue-600);
+  color: #ffffff;
+}
+
+.sasms-btn--primary:hover:not(:disabled) {
+  background: var(--sasms-blue-700);
+}
+
+.sasms-btn--danger {
+  border-color: var(--sasms-danger-border);
+  background: var(--sasms-danger-bg);
+  color: var(--sasms-danger-text);
+}
+
+.sasms-btn--danger:hover:not(:disabled) {
+  background: #fee2e2;
+}
+
+.sasms-btn:disabled {
+  background: var(--sasms-surface-muted);
+  border-color: var(--sasms-border);
+  color: var(--sasms-ink-400);
+  cursor: not-allowed;
+}
+
+.sasms-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--sasms-border);
+  border-radius: var(--sasms-radius-sm);
+}
+
+.sasms-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+}
+
+.sasms-table th {
+  padding: 11px 12px;
+  background: var(--sasms-surface-subtle);
+  color: var(--sasms-ink-500);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 1px solid var(--sasms-border);
+  white-space: nowrap;
+}
+
+.sasms-table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--sasms-border);
+  vertical-align: top;
+  color: var(--sasms-ink-900);
+}
+
+.sasms-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sasms-table tbody tr:hover {
+  background: var(--sasms-surface-subtle);
+}
+
+.sasms-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.sasms-kpi-card {
+  padding: 14px 16px;
+  border: 1px solid var(--sasms-border);
+  border-radius: var(--sasms-radius-sm);
+  background: var(--sasms-surface-subtle);
+  display: grid;
+  gap: 4px;
+}
+
+.sasms-kpi-card span {
+  font-size: 12px;
+  color: var(--sasms-ink-500);
+  font-weight: 600;
+}
+
+.sasms-kpi-card strong {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--sasms-ink-900);
+}
+
+.sasms-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(11, 22, 38, 0.45);
+  display: flex;
+  justify-content: flex-end;
+}
+
+dialog.sasms-overlay {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: inherit;
+}
+
+dialog.sasms-overlay:not([open]) {
+  display: none;
+}
+
+dialog.sasms-overlay.sasms-drawer-backdrop {
+  padding: 0;
+  overflow: hidden;
+}
+
+dialog.sasms-overlay::backdrop {
+  background: transparent;
+}
+
+.sasms-drawer {
+  width: min(560px, 100%);
+  height: 100%;
+  background: var(--sasms-surface);
+  box-shadow: var(--sasms-shadow-dialog);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sasms-drawer__head {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--sasms-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sasms-drawer__head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.sasms-drawer__body {
+  padding: 20px;
+  overflow-y: auto;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+
+.sasms-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgba(11, 22, 38, 0.5);
+  display: grid;
+  place-items: center;
+  padding: 16px;
+}
+
+.sasms-modal {
+  width: min(520px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  background: var(--sasms-surface);
+  border-radius: var(--sasms-radius-md);
+  box-shadow: var(--sasms-shadow-dialog);
+  padding: 22px;
+  display: grid;
+  gap: 16px;
+}
+
+.sasms-field {
+  display: grid;
+  gap: 6px;
+}
+
+.sasms-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--sasms-ink-700);
+}
+
+.sasms-empty {
+  padding: 28px 16px;
+  text-align: center;
+  border: 1px dashed var(--sasms-border-strong);
+  border-radius: var(--sasms-radius-sm);
+  color: var(--sasms-ink-500);
+  font-size: 13px;
+}
+
+.sasms-section-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--sasms-ink-900);
+}
+
+.sasms-list-compact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.sasms-list-compact li {
+  padding: 10px 12px;
+  border: 1px solid var(--sasms-border);
+  border-radius: var(--sasms-radius-xs);
+  background: var(--sasms-surface-subtle);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .sasms-panel {
+    padding: 16px;
+  }
+
+  .sasms-filter-bar {
+    grid-template-columns: 1fr;
+  }
+}

@@ -71,8 +71,65 @@ test('renders only authoritative Catalog name/price and current warehouse stock'
   assert.equal(client.calls[0][1].warehouse_id, warehouse)
   assert.equal(client.calls[0][2].headers.Authorization, 'Bearer test-token')
   assert.equal(client.calls[1][0], `/v1/products/${accessoryId}`)
+  assert.equal(client.calls[1][1].params.store_id, store)
   assert.equal(client.calls[2][0], '/v1/inventory/stock')
   assert.deepEqual(client.calls[2][1].params, { warehouse_id: warehouse, sku: candidate.sku, limit: 100, offset: 0 })
+})
+
+test('falls back to store-scoped catalog list when single-product endpoint rejects global scope', async () => {
+  const calls = []
+  const client = {
+    async post() {
+      return { data: { source: 'RULE_FALLBACK', took_ms: 12, suggestions: [candidate] } }
+    },
+    async get(path, config) {
+      calls.push([path, config])
+      if (path === `/v1/products/${accessoryId}`) {
+        const err = new Error('Forbidden')
+        err.response = { status: 403 }
+        throw err
+      }
+      if (path === '/v1/products') {
+        assert.equal(config.params.store_id, store)
+        return { data: { items: [product] } }
+      }
+      return { data: stock }
+    },
+  }
+  const response = await fetchVerifiedCrossSell({ accessToken: 'jwt', storeId: store, warehouseId: warehouse, cartItems }, client)
+  assert.equal(response.source, 'RULE_FALLBACK')
+  assert.equal(response.suggestions.length, 1)
+  assert.equal(response.suggestions[0].sku, candidate.sku)
+  assert.equal(calls[1][0], '/v1/products')
+})
+
+test('excludes suggestions already present in cart and handles empty, cache and timeout safely', async () => {
+  const duplicateClient = clientWith({
+    suggestions: [
+      { ...candidate, product_id: sourceId, sku: 'PHONE-IP16-128' },
+      candidate,
+    ],
+  })
+  const deduped = await fetchVerifiedCrossSell({ accessToken: 'jwt', storeId: store, warehouseId: warehouse, cartItems }, duplicateClient)
+  assert.equal(deduped.suggestions.length, 1)
+  assert.equal(deduped.suggestions[0].productId, accessoryId)
+
+  const emptyClient = {
+    post: async () => ({ data: { source: 'RULE_FALLBACK', took_ms: 5, suggestions: [] } }),
+    get: async () => { throw new Error('must not query') },
+  }
+  const emptyResult = await fetchVerifiedCrossSell({ accessToken: 'jwt', storeId: store, warehouseId: warehouse, cartItems }, emptyClient)
+  assert.deepEqual(emptyResult.suggestions, [])
+
+  const cacheClient = {
+    post: async () => ({ data: { source: 'CACHE', took_ms: 2, suggestions: [candidate] } }),
+    get: async (path) => (path.startsWith('/v1/products') ? { data: product } : { data: stock }),
+  }
+  const cacheResult = await fetchVerifiedCrossSell({ accessToken: 'jwt', storeId: store, warehouseId: warehouse, cartItems }, cacheClient)
+  assert.equal(cacheResult.source, 'CACHE')
+
+  const timeoutMsg = classifyCrossSellError({ code: 'ECONNABORTED', message: 'timeout of 3500ms exceeded' })
+  assert.match(timeoutMsg, /POS vẫn có thể tiếp tục/)
 })
 
 test('fails closed for the legacy main AI response without product_id', async () => {
@@ -150,4 +207,28 @@ test('sendAiTelemetryEvent ignores requests without valid access token', async (
   }
   await sendAiTelemetryEvent({ eventType: 'SHOWN', accessToken: '' }, client)
   assert.equal(calls.length, 0)
+})
+
+test('propagates 403 when store-scoped catalog fallback also rejects permission', async () => {
+  const client = {
+    async post() {
+      return { data: { source: 'RULE_FALLBACK', took_ms: 10, suggestions: [candidate] } }
+    },
+    async get() {
+      const err = new Error('Forbidden')
+      err.response = { status: 403 }
+      throw err
+    },
+  }
+  await assert.rejects(
+    () => fetchVerifiedCrossSell({ accessToken: 'jwt', storeId: store, warehouseId: warehouse, cartItems }, client),
+    (err) => err?.response?.status === 403,
+  )
+})
+
+test('reconcileSuggestion preserves matchType distinction between compatible vs generic in-stock', () => {
+  const compat = reconcileSuggestion({ ...candidate, match_type: 'COMPATIBLE' }, product, stock, warehouse)
+  assert.equal(compat.matchType, 'COMPATIBLE')
+  const generic = reconcileSuggestion({ ...candidate, match_type: 'IN_STOCK_ONLY' }, product, stock, warehouse)
+  assert.equal(generic.matchType, 'IN_STOCK_ONLY')
 })
