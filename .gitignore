@@ -5,15 +5,26 @@ Thumbs.db
 ~$*
 
 .env
+/.env.*
 !.env.example
+!/.env.example
 __pycache__/
 *.pyc
 .venv/
 database/.local/
 *.dump
+*.dump.sha256
 *.dump.manifest.json
 *.backup
 .pgpass
 pgpass.conf
 frontend/.npm-cache/
+audit/phase4.1/backups/
+audit/phase4.1/logs/
+audit/phase5/logs/
+/audit/phase5.1/logs/
+/audit/ai-evidence/**/*.log
+/audit/tv4-dashboard-prepatch-backup/
+/audit/ui-v1-backup-20261125-192330-901/
+/audit/psql_s4.cmd
 
