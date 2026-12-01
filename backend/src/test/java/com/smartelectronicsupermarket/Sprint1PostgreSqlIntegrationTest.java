@@ -22,14 +22,12 @@ import com.sun.net.httpserver.HttpServer;
 import java.io.OutputStream;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -60,6 +58,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -68,17 +67,13 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
+@Import(IsolatedPostgres.RuntimeConfiguration.class)
 @ActiveProfiles("postgresql")
 @EnabledIfEnvironmentVariable(named = "SASMS_S1_PG_IT_ENABLED", matches = "(?i)true")
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class Sprint1PostgreSqlIntegrationTest {
 
     private static final String ENABLE_ENV = "SASMS_S1_PG_IT_ENABLED";
-    private static final String URL_ENV = "SASMS_DB_URL";
-    private static final String USERNAME_ENV = "SASMS_DB_USERNAME";
-    private static final String PASSWORD_ENV = "SASMS_DB_PASSWORD";
-    private static final String ADMIN_USERNAME_ENV = "SASMS_IT_ADMIN_USERNAME";
-    private static final String ADMIN_PASSWORD_ENV = "SASMS_IT_ADMIN_PASSWORD";
 
     private static final String ISSUER = "https://idp.sasms.internal.test";
     private static final String AUDIENCE = "sasms-api";
@@ -154,6 +149,7 @@ class Sprint1PostgreSqlIntegrationTest {
 
     @DynamicPropertySource
     static void registerDynamicProperties(DynamicPropertyRegistry registry) {
+        IsolatedPostgres.register(registry, IsolatedPostgres.Target.SPRINT1);
         ensureJwksServerStarted();
         registry.add("sasms.jwt.issuer", () -> ISSUER);
         registry.add("sasms.jwt.audience", () -> AUDIENCE);
@@ -208,15 +204,9 @@ class Sprint1PostgreSqlIntegrationTest {
                 "true".equalsIgnoreCase(System.getenv(ENABLE_ENV)),
                 () -> "Sprint 1 PostgreSQL integration test is disabled; set " + ENABLE_ENV + "=true to run it");
 
-        String jdbcUrl = requiredEnv(URL_ENV);
-        String appUser = requiredEnv(USERNAME_ENV);
-        String appPassword = requiredEnv(PASSWORD_ENV);
-        String adminUser = requiredEnv(ADMIN_USERNAME_ENV);
-        String adminPassword = requiredEnv(ADMIN_PASSWORD_ENV);
 
-        assertSafeIsolatedTarget(jdbcUrl, appUser);
 
-        try (Connection adminConn = DriverManager.getConnection(jdbcUrl, adminUser, adminPassword)) {
+        try (Connection adminConn = IsolatedPostgres.configured(IsolatedPostgres.Target.SPRINT1).adminConnection()) {
             try (Statement verifyStmt = adminConn.createStatement();
                     ResultSet rs = verifyStmt.executeQuery(
                             "SELECT count(*) FROM sasms_meta.schema_migrations WHERE version IN (1, 2)")) {
@@ -235,7 +225,7 @@ class Sprint1PostgreSqlIntegrationTest {
         }
 
         // Verify runtime app credentials can connect before running suite
-        try (Connection appConn = DriverManager.getConnection(jdbcUrl, appUser, appPassword)) {
+        try (Connection appConn = IsolatedPostgres.configured(IsolatedPostgres.Target.SPRINT1).runtimeConnection()) {
             assertEquals("sasms", scalarString(appConn, "SELECT current_database()"));
         }
     }
@@ -244,10 +234,7 @@ class Sprint1PostgreSqlIntegrationTest {
     static void tearDownIsolatedFixturesAndJwksServer() throws SQLException {
         try {
             if ("true".equalsIgnoreCase(System.getenv(ENABLE_ENV))) {
-                String jdbcUrl = requiredEnv(URL_ENV);
-                String adminUser = requiredEnv(ADMIN_USERNAME_ENV);
-                String adminPassword = requiredEnv(ADMIN_PASSWORD_ENV);
-                try (Connection adminConn = DriverManager.getConnection(jdbcUrl, adminUser, adminPassword)) {
+                try (Connection adminConn = IsolatedPostgres.configured(IsolatedPostgres.Target.SPRINT1).adminConnection()) {
                     adminConn.setAutoCommit(false);
                     try {
                         cleanupTestArtifacts(adminConn);
@@ -1227,17 +1214,9 @@ class Sprint1PostgreSqlIntegrationTest {
         }
     }
 
-    private static String requiredEnv(String name) {
-        String value = System.getenv(name);
-        assumeTrue(value != null && !value.isBlank(), () -> name + " is required when Sprint 1 PG IT is enabled");
-        return value;
-    }
 
     private static void restoreReservedStockFixture() throws SQLException {
-        String jdbcUrl = requiredEnv(URL_ENV);
-        String adminUser = requiredEnv(ADMIN_USERNAME_ENV);
-        String adminPassword = requiredEnv(ADMIN_PASSWORD_ENV);
-        try (Connection conn = DriverManager.getConnection(jdbcUrl, adminUser, adminPassword);
+        try (Connection conn = IsolatedPostgres.configured(IsolatedPostgres.Target.SPRINT1).adminConnection();
                 PreparedStatement device = conn.prepareStatement(
                         "UPDATE sasms.devices SET status = 'IN_STOCK', reserved_order_id = NULL WHERE id = ?");
                 PreparedStatement order = conn.prepareStatement(
@@ -1251,18 +1230,6 @@ class Sprint1PostgreSqlIntegrationTest {
         }
     }
 
-    private static void assertSafeIsolatedTarget(String jdbcUrl, String appUser) {
-        assertTrue(jdbcUrl.startsWith("jdbc:postgresql://"), "Only a PostgreSQL JDBC URL is allowed");
-        URI target = URI.create(jdbcUrl.substring("jdbc:".length()));
-        assertEquals("postgresql", target.getScheme());
-        assertTrue(Set.of("127.0.0.1", "localhost", "::1").contains(target.getHost()),
-                "Integration test is restricted to a loopback PostgreSQL host");
-        assertTrue(target.getPort() != 5432 && target.getPort() > 0,
-                "Sprint 1 integration test must use an isolated non-5432 host port (e.g. 15432)");
-        assertEquals("/sasms", target.getPath(), "Integration test is restricted to database sasms");
-        assertFalse("sasms_owner".equalsIgnoreCase(appUser), "Runtime user must not be sasms_owner");
-        assertFalse("postgres".equalsIgnoreCase(appUser), "Runtime user must not be postgres");
-    }
 
     private static String scalarString(Connection conn, String sql) throws SQLException {
         try (Statement stmt = conn.createStatement();

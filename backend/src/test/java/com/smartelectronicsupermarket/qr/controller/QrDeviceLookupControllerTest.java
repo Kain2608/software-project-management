@@ -92,6 +92,41 @@ class QrDeviceLookupControllerTest {
     }
 
     @Test
+    void returnsProductAndSoldTimestampWhileKeepingUnactivatedWarrantyNull() throws Exception {
+        java.time.Instant soldAt = java.time.Instant.parse("2026-11-25T12:15:56.570355Z");
+        QrDeviceRecord record = new QrDeviceRecord(
+                UUID.fromString("00000000-0000-0000-0000-000000000502"),
+                UUID.fromString("00000000-0000-0000-0000-000000000503"),
+                UUID.fromString("00000000-0000-0000-0000-000000000504"),
+                "SOLD",
+                null,
+                null,
+                null,
+                null,
+                "Tivi DEMO 55 inch",
+                "DEMO-TV-55",
+                24,
+                Boolean.TRUE,
+                soldAt);
+        when(lookupService.lookup(PAYLOAD, ACTOR_ID)).thenReturn(Optional.of(record));
+
+        mockMvc.perform(post("/api/v1/devices/qr-lookup")
+                        .principal(trustedActor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"payload\":\"" + PAYLOAD + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SOLD"))
+                .andExpect(jsonPath("$.product_name").value("Tivi DEMO 55 inch"))
+                .andExpect(jsonPath("$.sku").value("DEMO-TV-55"))
+                .andExpect(jsonPath("$.warranty_months").value(24))
+                .andExpect(jsonPath("$.requires_installation").value(true))
+                .andExpect(jsonPath("$.sold_at").exists())
+                .andExpect(jsonPath("$.warranty_status").doesNotExist())
+                .andExpect(jsonPath("$.serial").doesNotExist())
+                .andExpect(jsonPath("$.imei").doesNotExist());
+    }
+
+    @Test
     void invalidQrAndMissingOrOutOfScopeDeviceHaveSafeResponses() throws Exception {
         when(lookupService.lookup("bad-qr", ACTOR_ID))
                 .thenThrow(new IllegalArgumentException("invalid QR details"));

@@ -10,5 +10,10 @@ public record AiEventRequest(
         @JsonProperty("sku_id") String skuId,
         @JsonProperty("store_id") UUID storeId,
         @JsonProperty("warehouse_id") UUID warehouseId,
-        @JsonProperty("source") String source
-) {}
+        @JsonProperty("source") String source,
+        @JsonProperty("recommendation_id") UUID recommendationId
+) {
+    public AiEventRequest(String eventType, List<String> skuIds, String skuId, UUID storeId, UUID warehouseId, String source) {
+        this(eventType, skuIds, skuId, storeId, warehouseId, source, null);
+    }
+}

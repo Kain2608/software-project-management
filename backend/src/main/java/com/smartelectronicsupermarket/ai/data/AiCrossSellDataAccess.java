@@ -18,6 +18,15 @@ public interface AiCrossSellDataAccess {
     /** Active products among {@code skus} with sellable stock (> 0) in the warehouse. */
     List<VerifiedProduct> findSellableProducts(Collection<String> skus, UUID warehouseId);
 
+    /**
+     * Authoritative catalog fallback for warehouse-scoped rule suggestions when static SKU rules
+     * have no active stock in the current store/warehouse.
+     */
+    default List<VerifiedProduct> findFallbackSellableProducts(
+            Collection<String> excludedSkus, UUID warehouseId, int limit) {
+        return List.of();
+    }
+
     record VerifiedProduct(
             UUID productId,
             String sku,

@@ -210,7 +210,7 @@ class AiSprint3EvidenceTest {
         for (UUID id : samples) {
             SpecSummaryResult r = run(demo, id);
             boolean grounded = numbersGrounded(r);
-            if (grounded && r.disclaimer().contains("chỉ mang tính tham khảo") && "AI".equals(r.source())) {
+            if (grounded && r.disclaimer().contains("chỉ mang tính tham khảo") && "MOCK".equals(r.source())) {
                 groundedCount++;
             }
             sampleJson.add("    {\"sku\": " + json(CATALOG.get(id).sku()) + ", \"category\": " + json(CATALOG.get(id).category())
@@ -226,13 +226,21 @@ class AiSprint3EvidenceTest {
         record Step(String id, String name, String expected, Callable<String> action) {
         }
         List<Step> steps = new ArrayList<>();
-        steps.add(new Step("SUM-01", "Tóm tắt mới qua LLM, đã kiểm định (cache miss)", "AI",
-                () -> run(newService(allowAll()), phone).source()));
-        steps.add(new Step("SUM-02", "Lần 2 cùng sản phẩm, thông số không đổi -> cache hit", "CACHE",
-                () -> run(demo, phone).source()));
+        steps.add(new Step("SUM-01", "Tóm tắt mới qua adapter mô phỏng, đã kiểm định (cache miss)", "MOCK:1",
+                () -> {
+                    int before = LLM_CALLS.get();
+                    String source = run(newService(allowAll()), phone).source();
+                    return source + ":" + (LLM_CALLS.get() - before);
+                }));
+        steps.add(new Step("SUM-02", "Cache hit giữ provenance MOCK và không gọi lại adapter", "MOCK:0",
+                () -> {
+                    int before = LLM_CALLS.get();
+                    String source = run(demo, phone).source();
+                    return source + ":" + (LLM_CALLS.get() - before);
+                }));
         steps.add(new Step("SUM-03", "LLM bịa thông số (pin 5000 mAh, IP68, 5G) -> bị loại, dùng luật dự phòng", "RULE_FALLBACK",
                 () -> run(demo, fake).source()));
-        steps.add(new Step("SUM-04", "LLM bịa một phần: giữ ý đúng (chip A18), loại ý bịa", "AI:1",
+        steps.add(new Step("SUM-04", "Adapter mô phỏng trả một phần sai: giữ ý đúng (chip A18), loại ý sai", "MOCK:1",
                 () -> {
                     SpecSummaryResult r = run(demo, mixed);
                     return r.source() + ":" + r.highlights().size();

@@ -12,5 +12,8 @@ public record ReceiptResponse(
         String currency,
         @JsonProperty("total_minor") long totalMinor,
         @JsonProperty("paid_at") OffsetDateTime paidAt,
-        @JsonProperty("lookup_qr_token") String lookupQrToken) {
+        @JsonProperty("lookup_qr_token") String lookupQrToken,
+        @JsonProperty("order_code") String orderCode,
+        @JsonProperty("store_code") String storeCode,
+        @JsonProperty("invoice_number") String invoiceNumber) {
 }

@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RestController;
 import com.smartelectronicsupermarket.ai.adapter.LlmAdapter;
 import com.smartelectronicsupermarket.ai.dto.AiEventRequest;
 import com.smartelectronicsupermarket.ai.dto.AiStatusResponse;
-import com.smartelectronicsupermarket.ai.dto.CrossSellCandidate;
 import com.smartelectronicsupermarket.ai.dto.CrossSellRequest;
 import com.smartelectronicsupermarket.ai.dto.CrossSellResult;
 import com.smartelectronicsupermarket.ai.service.AiCrossSellService;
@@ -75,17 +74,12 @@ public class AiCrossSellController {
             @RequestBody CrossSellRequest request,
             Authentication authentication) {
 
-        List<CrossSellCandidate> candidates = aiCrossSellService.simulate(
+        LlmAdapter.CallResult result = aiCrossSellService.simulate(
                 TrustedActorAccess.actorId(authentication), provider, request.getEffectiveSkuIds());
-
-        LlmAdapter.LlmCallLog callLog = "GEMINI".equalsIgnoreCase(provider)
-                ? aiCrossSellService.getLastGeminiLog()
-                : aiCrossSellService.getLastOpenAiLog();
-
         return ResponseEntity.ok(Map.of(
                 "provider_tested", provider,
-                "candidates", candidates,
-                "call_log", callLog
+                "candidates", result.candidates(),
+                "call_log", result.callLog()
         ));
     }
 
@@ -98,6 +92,6 @@ public class AiCrossSellController {
             Authentication authentication) {
         aiCrossSellService.recordEvent(
                 TrustedActorAccess.actorId(authentication), request);
-        return ResponseEntity.ok(Map.of("status", "RECORDED"));
+        return ResponseEntity.ok(Map.of("status", request.recommendationId() == null ? "UNTRACKED" : "RECORDED"));
     }
 }

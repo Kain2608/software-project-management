@@ -14,6 +14,9 @@ import static org.mockito.Mockito.when;
 
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -27,22 +30,7 @@ import org.springframework.jdbc.core.ResultSetExtractor;
 
 class JdbcQrDeviceLookupDataAccessTest {
 
-    private static final String FIND_BY_QR_TOKEN_SQL = """
-            SELECT
-                d.id,
-                d.product_id,
-                d.warehouse_id,
-                d.status
-            FROM sasms.devices d
-            JOIN sasms.warehouses w
-                ON w.id = d.warehouse_id
-            WHERE d.qr_token = CAST(? AS uuid)
-              AND sasms.has_permission(
-                  CAST(? AS uuid),
-                  'inventory.read',
-                  w.store_id
-              ) = TRUE
-            """;
+    private static final String FIND_BY_QR_TOKEN_SQL = JdbcQrDeviceLookupDataAccess.FIND_BY_QR_TOKEN_SQL;
 
     private static final UUID QR_TOKEN =
             UUID.fromString("00000000-0000-0000-0000-000000000031");
@@ -73,9 +61,13 @@ class JdbcQrDeviceLookupDataAccessTest {
         assertTrue(normalized.contains("from sasms.devices d"));
         assertTrue(normalized.contains(
                 "join sasms.warehouses w on w.id = d.warehouse_id"));
+        assertTrue(normalized.contains("join sasms.products p on p.id = d.product_id"));
+        assertTrue(normalized.contains("from sasms.warranties wr"));
+        assertTrue(normalized.contains("left join sasms.warranty_policies wp"));
         assertTrue(normalized.contains("where d.qr_token = cast(? as uuid)"));
-        assertTrue(normalized.contains(
-                "sasms.has_permission( cast(? as uuid), 'inventory.read', w.store_id ) = true"));
+        assertTrue(normalized.contains("sasms.has_permission( cast(? as uuid), 'inventory.read', w.store_id ) = true"));
+        assertTrue(normalized.contains("to_jsonb(p) ->> 'requires_installation'"));
+        assertFalse(normalized.contains("p.requires_installation"));
         assertFalse(normalized.contains("where d.id ="));
         assertFalse(normalized.contains("d.serial"));
         assertFalse(normalized.contains("d.imei"));
@@ -101,6 +93,45 @@ class JdbcQrDeviceLookupDataAccessTest {
                 DEVICE_ID, PRODUCT_ID, WAREHOUSE_ID, "IN_STOCK")), result);
         verify(statement).setObject(1, QR_TOKEN);
         verify(statement).setObject(2, ACTOR_ID);
+    }
+
+    @Test
+    void mapsWarrantyAndProductLifecycleFieldsWithoutFabricatingMissingWarranty() throws Exception {
+        PreparedStatement statement = mock(PreparedStatement.class);
+        ResultSet resultSet = mock(ResultSet.class);
+        Instant soldAt = Instant.parse("2026-11-25T12:15:56.570355Z");
+        LocalDate start = LocalDate.of(2026, 11, 25);
+        LocalDate end = LocalDate.of(2027, 11, 25);
+
+        when(resultSet.next()).thenReturn(true, false);
+        when(resultSet.getObject(1, UUID.class)).thenReturn(DEVICE_ID);
+        when(resultSet.getObject(2, UUID.class)).thenReturn(PRODUCT_ID);
+        when(resultSet.getObject(3, UUID.class)).thenReturn(WAREHOUSE_ID);
+        when(resultSet.getString(4)).thenReturn("SOLD");
+        when(resultSet.getString(5)).thenReturn("ACTIVE");
+        when(resultSet.getObject(6, LocalDate.class)).thenReturn(start);
+        when(resultSet.getObject(7, LocalDate.class)).thenReturn(end);
+        when(resultSet.getString(8)).thenReturn("WAR-12 / D34 BR-05");
+        when(resultSet.getString(9)).thenReturn("Tivi DEMO 55 inch");
+        when(resultSet.getString(10)).thenReturn("DEMO-TV-55");
+        when(resultSet.getObject(11, Integer.class)).thenReturn(24);
+        when(resultSet.getObject(12, Boolean.class)).thenReturn(Boolean.TRUE);
+        when(resultSet.getTimestamp(13)).thenReturn(Timestamp.from(soldAt));
+        stubJdbcCallbacks(statement, resultSet);
+
+        Optional<QrDeviceRecord> withWarranty = dataAccess.findByQrToken(QR_TOKEN, ACTOR_ID);
+        assertTrue(withWarranty.isPresent());
+        QrDeviceRecord actual = withWarranty.orElseThrow();
+        assertEquals("SOLD", actual.status());
+        assertEquals("ACTIVE", actual.warrantyStatus());
+        assertEquals(start, actual.warrantyStartsOn());
+        assertEquals(end, actual.warrantyEndsOn());
+        assertEquals("WAR-12 / D34 BR-05", actual.policyName());
+        assertEquals("Tivi DEMO 55 inch", actual.productName());
+        assertEquals("DEMO-TV-55", actual.sku());
+        assertEquals(24, actual.warrantyMonths());
+        assertEquals(Boolean.TRUE, actual.requiresInstallation());
+        assertEquals(soldAt, actual.soldAt());
     }
 
     @Test

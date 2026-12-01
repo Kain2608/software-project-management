@@ -40,6 +40,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.GET,
                                 "/api/health",
+                                "/api/local-demo/readiness",
                                 "/api/pos/status",
                                 "/api/serial-imei/status",
                                 "/api/v1/ai/status")

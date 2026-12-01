@@ -13,6 +13,7 @@ import tools.jackson.databind.json.JsonMapper;
  * {@link SpecSummaryLlm}; the validator and fallbacks do not change.
  */
 @Component
+@com.smartelectronicsupermarket.ai.MockAiOnly
 public class MockSpecSummaryLlm implements SpecSummaryLlm {
 
     private static final JsonMapper JSON = JsonMapper.builder().build();

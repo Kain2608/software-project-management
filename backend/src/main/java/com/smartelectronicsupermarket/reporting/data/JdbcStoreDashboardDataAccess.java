@@ -46,21 +46,58 @@ public class JdbcStoreDashboardDataAccess implements StoreDashboardDataAccess {
             SELECT count(DISTINCT o.id) orders,count(*) items,COALESCE(sum(i.line_total),0) revenue,
                    count(*) FILTER (WHERE rec.source='LLM') llm,
                    count(*) FILTER (WHERE rec.source='CACHE') cache,
-                   count(*) FILTER (WHERE rec.source='RULE') rule
+                   count(*) FILTER (WHERE rec.source='RULE') rule,
+                   count(*) FILTER (WHERE rec.source='MOCK') mock
             FROM sasms.sales_orders o
             JOIN sasms.sales_order_items i ON i.order_id=o.id
             CROSS JOIN LATERAL (
-              SELECT r.source FROM sasms.ai_recommendations r
+              SELECT CASE WHEN r.source IN ('LLM', 'CACHE')
+                           AND r.model_version IN ('gpt-4o-mini-2024-07-18', 'gemini-2.5-flash')
+                          THEN 'MOCK' ELSE r.source END AS source
+              FROM sasms.ai_recommendations r
               WHERE r.recommended_product_id=i.product_id
                 AND r.created_at>=o.created_at AND r.created_at<=o.paid_at
                 AND EXISTS (SELECT 1 FROM sasms.sales_order_items s
                             WHERE s.order_id=o.id AND s.product_id=r.source_product_id AND s.id<>i.id)
-              ORDER BY r.created_at ASC LIMIT 1
+              ORDER BY r.created_at ASC, r.id ASC LIMIT 1
             ) rec
             WHERE o.store_id=CAST(? AS uuid) AND o.status='PAID' AND o.paid_at>=? AND o.paid_at<?
             """;
     private final JdbcTemplate jdbc;
     public JdbcStoreDashboardDataAccess(JdbcTemplate jdbc){this.jdbc=jdbc;}
+
+    @Override
+    public RefundMetrics refunds(UUID actor, UUID store, Instant from, Instant to) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT has_table_privilege(to_regclass('returns_api.refunds'),'SELECT')
+                  AND has_schema_privilege(to_regnamespace('returns_api'),'USAGE')
+                """, Boolean.class))) return null;
+        Timestamp start=Timestamp.from(from), end=Timestamp.from(to);
+        return jdbc.queryForObject("""
+                SELECT coalesce(sum(r.amount),0) amount, count(*) refunds,
+                  (SELECT count(*) FROM sasms.outbox_events e JOIN sasms.returns x ON x.id=e.aggregate_id
+                    JOIN sasms.sales_orders o ON o.id=x.order_id
+                    WHERE o.store_id=? AND e.aggregate_type='return' AND e.event_type='ReturnExchanged'
+                      AND e.created_at>=? AND e.created_at<? AND sasms.has_permission(?,'reports.read',o.store_id)
+                  ) exchanges
+                FROM returns_api.refunds r JOIN sasms.sales_orders o ON o.id=r.order_id
+                WHERE o.store_id=? AND r.status='CONFIRMED' AND r.resolved_at>=? AND r.resolved_at<?
+                  AND sasms.has_permission(?,'reports.read',o.store_id)
+                """, (rs,n)->new RefundMetrics(rs.getBigDecimal("amount"),rs.getLong("refunds"),rs.getLong("exchanges")),
+                store,start,end,actor,store,start,end,actor);
+    }
+
+    @Override
+    public List<InteractionMetrics> interactions(UUID actor, UUID store, Instant from, Instant to) {
+        if (!Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT has_function_privilege(to_regprocedure(
+                  'sasms_bi.interaction_metrics(uuid,uuid,timestamp with time zone,timestamp with time zone)'), 'EXECUTE')
+                  AND has_schema_privilege(to_regnamespace('sasms_bi'),'USAGE')
+                """, Boolean.class))) return null;
+        return jdbc.query("SELECT * FROM sasms_bi.interaction_metrics(?,?,?,?)",
+                (rs,n)->new InteractionMetrics(rs.getString("source"),rs.getLong("shown"),rs.getLong("accepted")),
+                actor,store,Timestamp.from(from),Timestamp.from(to));
+    }
     @Override public StoreSummaryRecord summary(UUID storeId,Instant from,Instant to){
         Timestamp f=Timestamp.from(from),t=Timestamp.from(to);
         return jdbc.queryForObject(SUMMARY_SQL,(rs,n)->new StoreSummaryRecord(rs.getBigDecimal("gross"),
@@ -69,7 +106,7 @@ public class JdbcStoreDashboardDataAccess implements StoreDashboardDataAccess {
     }
     @Override public AiEffectivenessRecord aiEffectiveness(UUID storeId,Instant from,Instant to){
         return jdbc.queryForObject(AI_SQL,(rs,n)->new AiEffectivenessRecord(rs.getLong("orders"),rs.getLong("items"),
-                rs.getBigDecimal("revenue"),rs.getLong("llm"),rs.getLong("cache"),rs.getLong("rule")),
+                rs.getBigDecimal("revenue"),rs.getLong("llm"),rs.getLong("cache"),rs.getLong("rule"),rs.getLong("mock")),
                 storeId,Timestamp.from(from),Timestamp.from(to));
     }
     @Override public List<ProductSalesRecord> topProducts(UUID storeId,Instant from,Instant to,int limit){
