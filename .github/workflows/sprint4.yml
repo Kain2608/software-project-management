@@ -75,11 +75,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
-          cache-dependency-path: backend/pom.xml
+      # Own cache key: the security job resolves only the dependency tree and used to save a small
+      # shared cache first, so every verify run re-downloaded build plugins and hit Maven Central 429s.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: maven-sprint4-backend-${{ runner.os }}-${{ hashFiles('backend/pom.xml') }}
+          restore-keys: |
+            maven-sprint4-backend-${{ runner.os }}-
       - name: Test and package backend once
         working-directory: backend
-        run: mvn --batch-mode verify
+        run: >-
+          mvn --batch-mode
+          -Daether.transport.http.retryHandler.count=8
+          -Daether.transport.http.retryHandler.interval=10000
+          verify
       - uses: actions/upload-artifact@v4
         with:
           name: sprint4-backend-jar
