@@ -8,9 +8,11 @@ public record ReceiptLineRecord(
         UUID deviceId,
         String serial,
         UUID qrToken,
-        BigDecimal unitPrice) {
+        BigDecimal unitPrice,
+        String sku,
+        String productName) {
 
     public ReceiptLineRecord(UUID productId, UUID deviceId, String serial, BigDecimal unitPrice) {
-        this(productId, deviceId, serial, null, unitPrice);
+        this(productId, deviceId, serial, null, unitPrice, null, null);
     }
 }

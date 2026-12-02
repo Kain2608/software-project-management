@@ -36,12 +36,67 @@ public class ProductCatalogQueryService {
         return dataAccess.findById(productId);
     }
 
+    /** Read a single shared catalog product for the explicitly selected store. */
+    public Optional<ProductCatalogRecord> findByIdForStore(UUID actorId, UUID productId, UUID storeId) {
+        requireValue(actorId, "actorId");
+        requireValue(productId, "productId");
+        requireValue(storeId, "storeId");
+        if (!permissionChecker.hasPermission(actorId, "catalog.read", storeId)) {
+            throw new AccessDeniedException("Required catalog read permission is missing for the requested scope");
+        }
+        return dataAccess.findById(productId);
+    }
+
     public List<ProductCatalogRecord> listProducts(
             UUID actorId,
             String query,
             Boolean active,
             int limit,
             int offset) {
+        return listProductsInScope(actorId, query, active, null, null, limit, offset, null);
+    }
+
+    public List<ProductCatalogRecord> listProducts(
+            UUID actorId,
+            String query,
+            Boolean active,
+            UUID brandId,
+            UUID categoryId,
+            int limit,
+            int offset) {
+        return listProductsInScope(actorId, query, active, brandId, categoryId, limit, offset, null);
+    }
+
+    /** Read the shared catalog for the explicitly selected store. */
+    public List<ProductCatalogRecord> listProductsForStore(
+            UUID actorId, String query, Boolean active, int limit, int offset, UUID storeId) {
+        requireValue(storeId, "storeId");
+        return listProductsInScope(actorId, query, active, null, null, limit, offset, storeId);
+    }
+
+    /** Read the shared catalog for the explicitly selected store with optional metadata filters. */
+    public List<ProductCatalogRecord> listProductsForStore(
+            UUID actorId,
+            String query,
+            Boolean active,
+            UUID brandId,
+            UUID categoryId,
+            int limit,
+            int offset,
+            UUID storeId) {
+        requireValue(storeId, "storeId");
+        return listProductsInScope(actorId, query, active, brandId, categoryId, limit, offset, storeId);
+    }
+
+    private List<ProductCatalogRecord> listProductsInScope(
+            UUID actorId,
+            String query,
+            Boolean active,
+            UUID brandId,
+            UUID categoryId,
+            int limit,
+            int offset,
+            UUID storeId) {
         requireValue(actorId, "actorId");
         if (limit < 1 || limit > MAX_PAGE_SIZE) {
             throw new IllegalArgumentException("limit must be between 1 and 100");
@@ -50,8 +105,13 @@ public class ProductCatalogQueryService {
             throw new IllegalArgumentException("offset must not be negative");
         }
         String normalizedQuery = normalizeQuery(query);
-        requireGlobalPermission(actorId, "catalog.read");
-        return dataAccess.listProducts(normalizedQuery, active, limit, offset);
+        if (!permissionChecker.hasPermission(actorId, "catalog.read", storeId)) {
+            throw new AccessDeniedException("Required catalog read permission is missing for the requested scope");
+        }
+        if (brandId == null && categoryId == null) {
+            return dataAccess.listProducts(normalizedQuery, active, limit, offset);
+        }
+        return dataAccess.listProducts(normalizedQuery, active, brandId, categoryId, limit, offset);
     }
 
     public int deactivateProduct(UUID actorId, UUID productId, int expectedRevision) {

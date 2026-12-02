@@ -12,8 +12,20 @@ public record CrossSellItem(
         @JsonProperty("list_price") BigDecimal listPrice,
         @JsonProperty("available_quantity") long availableQuantity,
         @JsonProperty("is_serialized") boolean isSerialized,
-        @JsonProperty("reason") String reason
+        @JsonProperty("reason") String reason,
+        @JsonProperty("match_type") String matchType
 ) {
+    public CrossSellItem(
+            UUID productId,
+            String sku,
+            String name,
+            BigDecimal listPrice,
+            long availableQuantity,
+            boolean isSerialized,
+            String reason) {
+        this(productId, sku, name, listPrice, availableQuantity, isSerialized, reason, "COMPATIBLE");
+    }
+
     public CrossSellItem {
         if (productId == null) {
             throw new IllegalArgumentException("productId is required");
@@ -29,6 +41,9 @@ public record CrossSellItem(
         }
         if (reason == null || reason.isBlank()) {
             throw new IllegalArgumentException("reason cannot be blank");
+        }
+        if (matchType == null || matchType.isBlank()) {
+            matchType = "COMPATIBLE";
         }
     }
 }

@@ -44,6 +44,7 @@ import com.smartelectronicsupermarket.ai.dto.CrossSellCandidate;
  * The API key is sent only in the {@code x-goog-api-key} header and is never logged or stored in the call log.
  */
 @Component
+@MockAiOnly
 public class GeminiAdapter implements LlmAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(GeminiAdapter.class);

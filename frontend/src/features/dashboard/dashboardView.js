@@ -1,9 +1,9 @@
-// Pure view helpers for the store dashboard (S4-03). Kept free of React so they can be unit-tested.
+// Pure view helpers for the store dashboard. Kept free of React so they can be unit-tested.
 
 /** Acceptance criterion: dashboard data must be refreshed within one minute. */
 export const REFRESH_INTERVAL_MS = 60_000
 
-const SOURCE_LABELS = { LLM: 'AI (LLM)', CACHE: 'Bộ nhớ đệm', RULE: 'Luật dự phòng' }
+const SOURCE_LABELS = { LLM: 'AI (LLM)', CACHE: 'Bộ nhớ đệm', RULE: 'Luật dự phòng', MOCK: 'Mô phỏng (MOCK)' }
 const VIETNAM_TZ = 'Asia/Ho_Chi_Minh'
 const ONE_DAY_MS = 86_400_000
 const VIETNAM_UTC_OFFSET_MS = 7 * 3_600_000
@@ -28,6 +28,13 @@ function vietnamDayStart(day) {
   // Reject impossible calendar dates, which some JS implementations normalize silently.
   const roundTrip = new Date(instant + VIETNAM_UTC_OFFSET_MS).toISOString().slice(0, 10)
   return roundTrip === day ? instant : null
+}
+
+/** Shift a valid YYYY-MM-DD Vietnam calendar date by deltaDays. */
+export function shiftVietnamDay(day, deltaDays) {
+  const start = vietnamDayStart(day)
+  if (start == null || !Number.isInteger(deltaDays)) return null
+  return new Date(start + deltaDays * ONE_DAY_MS + VIETNAM_UTC_OFFSET_MS).toISOString().slice(0, 10)
 }
 
 /** Inclusive date-input bounds map to [from, to) UTC instants for the backend. */
@@ -78,4 +85,43 @@ export function aiEffectivenessView(data) {
 export function dataAgeSeconds(generatedAt, now = Date.now()) {
   const time = Date.parse(generatedAt)
   return Number.isNaN(time) ? null : Math.max(0, Math.round((now - time) / 1000))
+}
+
+/** Build deterministic proportional bar chart models strictly from API summary totals. */
+export function buildDashboardChartModels(data) {
+  const received = Number(data?.received_movement_count) || 0
+  const sold = Number(data?.sold_movement_count) || 0
+  const returned = Number(data?.returned_movement_count) || 0
+  const available = Number(data?.available_device_count) || 0
+
+  const movementEntries = [
+    { id: 'received', label: 'Nhập kho', count: received, tone: 'blue' },
+    { id: 'sold', label: 'Đã bán', count: sold, tone: 'green' },
+    { id: 'returned', label: 'Trả hàng', count: returned, tone: 'amber' },
+    { id: 'available', label: 'Khả dụng hiện tại', count: available, tone: 'slate' },
+  ]
+  const movementMax = Math.max(1, ...movementEntries.map((item) => item.count))
+  const movementBars = movementEntries.map((item) => ({
+    ...item,
+    percent: Math.round((item.count / movementMax) * 100),
+  }))
+
+  const rawTopProducts = Array.isArray(data?.top_products) ? data.top_products : []
+  const topMaxQty = Math.max(1, ...rawTopProducts.map((p) => Number(p?.quantity) || 0))
+  const topProductBars = rawTopProducts.map((p) => {
+    const quantity = Number(p?.quantity) || 0
+    return {
+      productId: p.product_id,
+      sku: p.sku || '—',
+      name: p.name || 'Sản phẩm',
+      quantity,
+      amount: Number(p?.amount) || 0,
+      percent: Math.round((quantity / topMaxQty) * 100),
+    }
+  })
+
+  return {
+    movementBars,
+    topProductBars,
+  }
 }

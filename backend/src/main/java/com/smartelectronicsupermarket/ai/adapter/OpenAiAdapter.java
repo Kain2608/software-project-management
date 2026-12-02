@@ -2,13 +2,14 @@ package com.smartelectronicsupermarket.ai.adapter;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import com.smartelectronicsupermarket.ai.MockAiOnly;
 import com.smartelectronicsupermarket.ai.dto.CrossSellCandidate;
 
 @Component
+@MockAiOnly
 public class OpenAiAdapter implements LlmAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiAdapter.class);
@@ -25,9 +26,8 @@ public class OpenAiAdapter implements LlmAdapter {
     }
 
     @Override
-    public List<CrossSellCandidate> generateCrossSell(List<String> skuIds, String storeId) {
+    public CallResult generateCrossSell(List<String> skuIds, String storeId) {
         long start = System.currentTimeMillis();
-        log.info("[OpenAiAdapter] Initiating cross-sell generation for {} cart SKUs, store: {}", skuIds.size(), storeId);
 
         List<CrossSellCandidate> items = new ArrayList<>();
         for (String sku : skuIds) {
@@ -60,18 +60,12 @@ public class OpenAiAdapter implements LlmAdapter {
         }
 
         long duration = System.currentTimeMillis() - start;
-        int promptTokens = 320 + (skuIds.size() * 45);
-        int completionTokens = items.size() * 28;
-
-        LlmCallLog callLog = new LlmCallLog("OPENAI", MODEL_NAME, duration, promptTokens, completionTokens, true, null);
-        lastCallLog.set(callLog);
-        log.info("[OpenAiAdapter] Completed generation: {} candidates, took {}ms", items.size(), duration);
-
-        return items;
+        log.debug("Mock cross-sell generated {} candidates", items.size());
+        return new CallResult(items, new LlmCallLog("MOCK", modelVersion(), duration, 0, 0, true, null));
     }
 
     @Override
-    public LlmCallLog getLastCallLog() {
-        return lastCallLog.get();
+    public String modelVersion() {
+        return MODEL_NAME;
     }
 }

@@ -69,9 +69,12 @@ public class ProductCatalogController {
     @GetMapping("/{productId}")
     public ProductResponse findById(
             @PathVariable UUID productId,
+            @RequestParam(name = "store_id", required = false) UUID storeId,
             Authentication authentication) {
-        ProductCatalogRecord product = queryService
-                .findById(TrustedActorAccess.actorId(authentication), productId)
+        UUID actorId = TrustedActorAccess.actorId(authentication);
+        ProductCatalogRecord product = (storeId == null
+                ? queryService.findById(actorId, productId)
+                : queryService.findByIdForStore(actorId, productId, storeId))
                 .orElseThrow(() -> new ResourceNotFoundException("Product was not found"));
         return toResponse(product);
     }
@@ -80,16 +83,25 @@ public class ProductCatalogController {
     public ProductListResponse list(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) Boolean active,
+            @RequestParam(name = "brand_id", required = false) UUID brandId,
+            @RequestParam(name = "category_id", required = false) UUID categoryId,
             @RequestParam(defaultValue = "20") int limit,
             @RequestParam(defaultValue = "0") int offset,
+            @RequestParam(name = "store_id", required = false) UUID storeId,
             Authentication authentication) {
-        List<ProductResponse> items = queryService.listProducts(
-                        TrustedActorAccess.actorId(authentication),
-                        query,
-                        active,
-                        limit,
-                        offset)
-                .stream()
+        UUID actorId = TrustedActorAccess.actorId(authentication);
+        List<ProductCatalogRecord> records;
+        if (brandId == null && categoryId == null) {
+            records = storeId == null
+                    ? queryService.listProducts(actorId, query, active, limit, offset)
+                    : queryService.listProductsForStore(actorId, query, active, limit, offset, storeId);
+        } else {
+            records = storeId == null
+                    ? queryService.listProducts(actorId, query, active, brandId, categoryId, limit, offset)
+                    : queryService.listProductsForStore(
+                            actorId, query, active, brandId, categoryId, limit, offset, storeId);
+        }
+        List<ProductResponse> items = records.stream()
                 .map(this::toResponse)
                 .toList();
         return new ProductListResponse(items, limit, offset, items.size());

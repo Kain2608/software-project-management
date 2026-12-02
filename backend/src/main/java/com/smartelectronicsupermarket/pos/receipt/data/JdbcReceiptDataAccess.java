@@ -18,13 +18,21 @@ public class JdbcReceiptDataAccess implements ReceiptDataAccess {
                 o.status,
                 o.total_amount,
                 o.paid_at,
+                o.code AS order_code,
+                s.code AS store_code,
+                inv.number AS invoice_number,
                 i.product_id,
+                p.sku,
+                p.name AS product_name,
                 od.device_id,
                 d.serial,
                 d.qr_token,
                 i.unit_price
             FROM sasms.sales_orders o
+            JOIN sasms.stores s ON s.id = o.store_id
+            LEFT JOIN sasms.invoices inv ON inv.order_id = o.id
             LEFT JOIN sasms.sales_order_items i ON i.order_id = o.id
+            LEFT JOIN sasms.products p ON p.id = i.product_id
             LEFT JOIN sasms.order_devices od
               ON od.order_item_id = i.id AND od.active = TRUE
             LEFT JOIN sasms.devices d ON d.id = od.device_id
@@ -61,6 +69,9 @@ public class JdbcReceiptDataAccess implements ReceiptDataAccess {
                     String status = resultSet.getString("status");
                     var total = resultSet.getBigDecimal("total_amount");
                     var paidAt = resultSet.getObject("paid_at", java.time.OffsetDateTime.class);
+                    String orderCode = resultSet.getString("order_code");
+                    String storeCode = resultSet.getString("store_code");
+                    String invoiceNumber = resultSet.getString("invoice_number");
                     var items = new ArrayList<ReceiptLineRecord>();
                     do {
                         UUID productId = resultSet.getObject("product_id", UUID.class);
@@ -72,7 +83,9 @@ public class JdbcReceiptDataAccess implements ReceiptDataAccess {
                                     deviceId,
                                     resultSet.getString("serial"),
                                     qrToken,
-                                    resultSet.getBigDecimal("unit_price")));
+                                    resultSet.getBigDecimal("unit_price"),
+                                    resultSet.getString("sku"),
+                                    resultSet.getString("product_name")));
                         }
                         UUID rowOrderId = resultSet.getObject("order_id", UUID.class);
                         if (!foundOrderId.equals(rowOrderId)) {
@@ -80,7 +93,7 @@ public class JdbcReceiptDataAccess implements ReceiptDataAccess {
                         }
                     } while (resultSet.next());
                     return Optional.of(new ReceiptRecord(
-                            foundOrderId, status, total, paidAt, List.copyOf(items)));
+                            foundOrderId, status, total, paidAt, List.copyOf(items), orderCode, storeCode, invoiceNumber));
                 });
     }
 

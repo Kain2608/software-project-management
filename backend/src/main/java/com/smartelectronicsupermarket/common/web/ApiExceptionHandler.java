@@ -54,12 +54,18 @@ public class ApiExceptionHandler {
     @ExceptionHandler(DataAccessException.class)
     ResponseEntity<ApiErrorResponse> databaseError(DataAccessException exception) {
         return switch (findSqlState(exception)) {
+            case "SF400" -> response(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "Request is invalid", null, false);
+            case "SF404" -> response(HttpStatus.NOT_FOUND, "NOT_FOUND", "Resource was not found", null, false);
+            case "SF409" -> response(HttpStatus.CONFLICT, "CONFLICT", "Resource state does not allow this operation", null, false);
+            case "SF429" -> response(HttpStatus.TOO_MANY_REQUESTS, "HOLD_QUOTA", "Active reservation quota reached", null, true);
             case "23505" -> response(
                     HttpStatus.CONFLICT, "DUPLICATE", "A unique value already exists", null, false);
             case "40001" -> response(
                     HttpStatus.CONFLICT, "REVISION_CONFLICT", "The resource changed; reload before retrying", null, false);
             case "55P03" -> response(
                     HttpStatus.CONFLICT, "DEVICE_LOCKED", "The device is held by another active order", null, true);
+            case "23P01" -> response(
+                    HttpStatus.CONFLICT, "SCHEDULE_CONFLICT", "Technician schedule conflicts with the required 30-minute buffer", null, false);
             case "42501" -> response(
                     HttpStatus.FORBIDDEN, "FORBIDDEN", "Access is denied", null, false);
             case "23503", "P0002" -> response(

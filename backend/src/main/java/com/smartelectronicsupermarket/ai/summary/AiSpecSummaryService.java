@@ -59,6 +59,11 @@ public class AiSpecSummaryService {
 
     @Autowired
     public AiSpecSummaryService(
+            java.util.Optional<SpecSummaryLlm> llm, SpecSummaryDataAccess dataAccess, PermissionChecker permissionChecker) {
+        this(llm.orElse(null), dataAccess, permissionChecker);
+    }
+
+    public AiSpecSummaryService(
             SpecSummaryLlm llm, SpecSummaryDataAccess dataAccess, PermissionChecker permissionChecker) {
         this(llm, dataAccess, permissionChecker, new AiCircuitBreaker(), System::currentTimeMillis);
     }
@@ -93,11 +98,15 @@ public class AiSpecSummaryService {
                     List.of(), null, NOTICE_INSUFFICIENT, "EMPTY_SPECS");
         }
 
+        if (llm == null) {
+            return fallback(start, product, specs, "NO_EXTERNAL_PROVIDER");
+        }
+        boolean mock = "MOCK".equals(llm.providerName());
         String key = "ai:summary:v1:" + SpecSanitizer.fingerprint(product.specificationsJson()) + ":"
-                + llm.modelVersion() + ":" + product.id() + ":" + request.locale();
+                + llm.providerName() + ":" + llm.modelVersion() + ":" + product.id() + ":" + request.locale();
         Cached hit = cache.get(key);
         if (hit != null && hit.expiresAt() > clock.getAsLong()) {
-            return done(start, product, specs, SpecSummaryResult.STATUS_SUCCESS, "CACHE",
+            return done(start, product, specs, SpecSummaryResult.STATUS_SUCCESS, mock ? "MOCK" : "CACHE",
                     hit.highlights(), hit.audience(), null, "NONE");
         }
         cache.remove(key);
@@ -106,12 +115,15 @@ public class AiSpecSummaryService {
         Outcome outcome = singleFlight.run(key, () -> lead(key, product, specs),
                 new Outcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS", false), TIMEOUT_MS + 500);
         if (outcome.result() != null) {
-            return done(start, product, specs, SpecSummaryResult.STATUS_SUCCESS, outcome.fromCache() ? "CACHE" : "AI",
+            return done(start, product, specs, SpecSummaryResult.STATUS_SUCCESS, mock ? "MOCK" : outcome.fromCache() ? "CACHE" : "AI",
                     outcome.result().highlights(), outcome.result().targetAudience(), null,
                     outcome.result().rejected().isEmpty() ? "NONE"
                             : "PARTIAL_REJECTED_" + outcome.result().rejected().size());
         }
-        String reason = outcome.reason();
+        return fallback(start, product, specs, outcome.reason());
+    }
+
+    private SpecSummaryResult fallback(long start, SpecProduct product, Map<String, String> specs, String reason) {
         List<String> rule = SpecRuleSummarizer.highlights(specs);
         if (!rule.isEmpty()) {
             return done(start, product, specs, SpecSummaryResult.STATUS_SUCCESS, "RULE_FALLBACK", rule, null,
@@ -179,9 +191,9 @@ public class AiSpecSummaryService {
         // D55 section 8 audit line: no prompt, no spec text, no user data.
         log.info("[AI-AUDIT] feature=spec_summary source={} status={} latency_ms={} highlights={} fallback_reason={} "
                         + "provider={} breaker={}",
-                source, status, took, highlights.size(), reason, llm.providerName(), circuitBreaker.state());
+                source, status, took, highlights.size(), reason, llm == null ? "RULE_FALLBACK" : llm.providerName(), circuitBreaker.state());
         return new SpecSummaryResult(status, source, product.id(), product.name(), highlights, audience, specs,
-                notice, SpecSummaryResult.DISCLAIMER, took);
+                notice, SpecSummaryResult.DISCLAIMER, took, SpecSanitizer.fingerprint(product.specificationsJson()));
     }
 
     private static UUID parse(String value, String field) {

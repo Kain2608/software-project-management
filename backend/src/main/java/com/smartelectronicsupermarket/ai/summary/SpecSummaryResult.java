@@ -19,11 +19,17 @@ public record SpecSummaryResult(
         @JsonProperty("specifications") Map<String, String> specifications,
         @JsonProperty("notice") String notice,
         @JsonProperty("disclaimer") String disclaimer,
-        @JsonProperty("took_ms") long tookMs) {
+        @JsonProperty("took_ms") long tookMs,
+        @JsonProperty("specifications_fingerprint") String specificationsFingerprint) {
+
+    public SpecSummaryResult(String status,String source,UUID id,String name,List<String> highlights,String audience,
+            Map<String,String> specs,String notice,String disclaimer,long tookMs) {
+        this(status,source,id,name,highlights,audience,specs,notice,disclaimer,tookMs,null);
+    }
 
     public static final String STATUS_SUCCESS = "SUCCESS";
     public static final String STATUS_INSUFFICIENT_DATA = "INSUFFICIENT_DATA";
     public static final String STATUS_SPEC_TABLE_ONLY = "SPEC_TABLE_ONLY";
-    public static final String DISCLAIMER = "Nội dung do AI tóm tắt từ thông số trong hệ thống, chỉ mang tính tham khảo. "
+    public static final String DISCLAIMER = "Bản tóm tắt chỉ mang tính tham khảo. "
             + "Vui lòng đối chiếu bảng thông số gốc.";
 }

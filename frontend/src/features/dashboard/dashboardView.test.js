@@ -4,8 +4,10 @@ import {
   REFRESH_INTERVAL_MS,
   acceptanceNote,
   aiEffectivenessView,
+  buildDashboardChartModels,
   dashboardUtcRange,
   dataAgeSeconds,
+  shiftVietnamDay,
   todayInVietnam,
 } from './dashboardView.js'
 
@@ -20,7 +22,7 @@ test('missing or empty AI block renders N/A and zeros, never NaN', () => {
     assert.equal(view.acceptanceLabel, 'N/A')
     assert.equal(view.hasSales, false)
     assert.equal(view.revenue, 0)
-    assert.deepEqual(view.sources.map((s) => s.count), [0, 0, 0])
+  assert.deepEqual(view.sources.map((s) => s.count), [0, 0, 0, 0])
   }
 })
 
@@ -33,13 +35,13 @@ test('attributed sales are passed through from the backend without recomputation
       attributed_item_count: 3,
       attributed_revenue: 250,
       revenue_share_percent: 12.5,
-      source_breakdown: { LLM: 1, CACHE: 1, RULE: 1 },
+      source_breakdown: { LLM: 0, CACHE: 1, RULE: 1, MOCK: 1 },
     },
   })
   assert.equal(view.hasSales, true)
   assert.equal(view.shareLabel, '12.5%')
   assert.equal(view.revenue, 250)
-  assert.deepEqual(view.sources.map((s) => s.count), [1, 1, 1])
+  assert.deepEqual(view.sources.map((s) => s.count), [0, 1, 1, 1])
 })
 
 test('data age handles bad timestamps', () => {

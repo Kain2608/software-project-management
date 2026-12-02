@@ -100,6 +100,14 @@ class ProductCatalogControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.sku").value("TV-001"))
                 .andExpect(jsonPath("$.revision").value(3));
+
+        UUID storeId = UUID.fromString("00000000-0000-4000-8000-000000000010");
+        when(queryService.findByIdForStore(ACTOR_ID, PRODUCT_ID, storeId)).thenReturn(Optional.of(record));
+        mockMvc.perform(get("/api/v1/products/{id}", PRODUCT_ID)
+                        .principal(trustedActor())
+                        .queryParam("store_id", storeId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.sku").value("TV-001"));
         mockMvc.perform(get("/api/v1/products")
                         .principal(trustedActor())
                         .queryParam("query", "TV")
@@ -107,6 +115,17 @@ class ProductCatalogControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").value(1))
                 .andExpect(jsonPath("$.items[0].product_id").value(PRODUCT_ID.toString()));
+
+        when(queryService.listProducts(ACTOR_ID, null, true, BRAND_ID, CATEGORY_ID, 20, 0))
+                .thenReturn(List.of(record));
+        mockMvc.perform(get("/api/v1/products")
+                        .principal(trustedActor())
+                        .queryParam("active", "true")
+                        .queryParam("brand_id", BRAND_ID.toString())
+                        .queryParam("category_id", CATEGORY_ID.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.count").value(1));
+        verify(queryService).listProducts(ACTOR_ID, null, true, BRAND_ID, CATEGORY_ID, 20, 0);
         mockMvc.perform(delete("/api/v1/products/{id}", PRODUCT_ID)
                         .principal(trustedActor())
                         .queryParam("expected_revision", "3"))
@@ -151,6 +170,56 @@ class ProductCatalogControllerTest {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("REVISION_CONFLICT"))
                 .andExpect(content().string(not(containsString("SELECT"))));
+    }
+
+    @Test
+    void bugCat01_preservesActiveStateAcrossUpdatesAndRejectsMissingActiveFlag() throws Exception {
+        ProductCatalogRecord activeRecord = product();
+        when(queryService.findById(ACTOR_ID, PRODUCT_ID)).thenReturn(Optional.of(activeRecord));
+        mockMvc.perform(get("/api/v1/products/{id}", PRODUCT_ID).principal(trustedActor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
+
+        when(commandService.updateProduct(
+                ACTOR_ID, PRODUCT_ID, 3, "Smart TV", "{\"length_m\":3}", new BigDecimal("270000.00"), 12, true))
+                .thenReturn(4);
+        mockMvc.perform(put("/api/v1/products/{id}", PRODUCT_ID)
+                        .principal(trustedActor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expected_revision":3,"name":"Smart TV","specifications":{"length_m":3},
+                                 "price":270000.00,"warranty_months":12,"active":true}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(4))
+                .andExpect(jsonPath("$.active").value(true));
+        verify(commandService).updateProduct(
+                ACTOR_ID, PRODUCT_ID, 3, "Smart TV", "{\"length_m\":3}", new BigDecimal("270000.00"), 12, true);
+
+        when(commandService.updateProduct(
+                ACTOR_ID, PRODUCT_ID, 4, "Smart TV", "{\"length_m\":3}", new BigDecimal("280000.00"), 12, false))
+                .thenReturn(5);
+        mockMvc.perform(put("/api/v1/products/{id}", PRODUCT_ID)
+                        .principal(trustedActor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expected_revision":4,"name":"Smart TV","specifications":{"length_m":3},
+                                 "price":280000.00,"warranty_months":12,"active":false}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.revision").value(5))
+                .andExpect(jsonPath("$.active").value(false));
+
+        // Omitting explicit active flag must fail cleanly rather than defaulting to false/true
+        mockMvc.perform(put("/api/v1/products/{id}", PRODUCT_ID)
+                        .principal(trustedActor())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"expected_revision":5,"name":"Smart TV","specifications":{},
+                                 "price":280000.00,"warranty_months":12}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
 
     private static String createBody() {

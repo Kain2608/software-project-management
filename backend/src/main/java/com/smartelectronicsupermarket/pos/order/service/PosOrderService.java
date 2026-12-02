@@ -86,7 +86,7 @@ public class PosOrderService {
         Optional<PosOrderRecord> existing = dataAccess.findOrderByIdempotencyKey(idempotencyKey);
         if (existing.isPresent()) {
             PosOrderRecord existingOrder = existing.get();
-            List<PosOrderItemRecord> existingItems = dataAccess.findOrderItems(existingOrder.id());
+            List<PosOrderItemRecord> existingItems = findReplayItems(existingOrder, actorId, request);
             if (matchesPayload(existingOrder, existingItems, request)) {
                 return toOrderResponse(existingOrder, existingItems, true);
             } else {
@@ -149,7 +149,7 @@ public class PosOrderService {
             // Transaction is healthy and not aborted; fetch and verify existing order.
             PosOrderRecord concurrentOrder = dataAccess.findOrderByIdempotencyKey(idempotencyKey)
                     .orElseThrow(() -> new IllegalStateException("Order disappeared after idempotency conflict: " + idempotencyKey));
-            List<PosOrderItemRecord> existingItems = dataAccess.findOrderItems(concurrentOrder.id());
+            List<PosOrderItemRecord> existingItems = findReplayItems(concurrentOrder, actorId, request);
             if (matchesPayload(concurrentOrder, existingItems, request)) {
                 return toOrderResponse(concurrentOrder, existingItems, true);
             } else {
@@ -202,6 +202,16 @@ public class PosOrderService {
 
         BigDecimal totalAmount = dataAccess.reserveOrder(orderId, actorId);
         return new ReservePosOrderResponse(orderId, "RESERVED", totalAmount);
+    }
+
+    private List<PosOrderItemRecord> findReplayItems(
+            PosOrderRecord order, UUID actorId, CreatePosOrderRequest request) {
+        if (!"POS".equals(order.channel())
+                || !Objects.equals(order.storeId(), request.storeId())
+                || !Objects.equals(order.createdBy(), actorId)) {
+            throw new ResourceConflictException("Idempotency key belongs to another order context");
+        }
+        return dataAccess.findOrderItems(order.id());
     }
 
     private static boolean matchesPayload(

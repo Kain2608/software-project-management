@@ -69,8 +69,10 @@ class AiSprint2EvidenceTest {
     private static final java.util.concurrent.atomic.AtomicInteger LLM_CALLS = new java.util.concurrent.atomic.AtomicInteger();
 
     private static class FaultInjectingLlm extends OpenAiAdapter {
+        @Override public boolean isExternalProvider() { return true; }
+
         @Override
-        public List<CrossSellCandidate> generateCrossSell(List<String> skuIds, String storeId) {
+        public CallResult generateCrossSell(List<String> skuIds, String storeId) {
             LLM_CALLS.incrementAndGet();
             String sku = skuIds.get(0);
             try {
@@ -86,11 +88,13 @@ class AiSprint2EvidenceTest {
                 throw new IllegalStateException("simulated provider 503");
             }
             if (sku.contains("OOS")) {
-                return List.of(new CrossSellCandidate("ACC-OUT-OF-STOCK", "simulated suggestion with no stock"));
+                return new CallResult(List.of(new CrossSellCandidate("ACC-OUT-OF-STOCK", "simulated suggestion with no stock")),
+                        new LlmCallLog(getProviderName(), modelVersion(), 0, 0, 0, true, null));
             }
-            return List.of(
+            return new CallResult(List.of(
                     new CrossSellCandidate("ACC-CASE-IP16", "Ốp lưng chống sốc tương thích " + sku),
-                    new CrossSellCandidate("ACC-CHG-20W", "Củ sạc nhanh Type-C 20W"));
+                    new CrossSellCandidate("ACC-CHG-20W", "Củ sạc nhanh Type-C 20W")),
+                    new LlmCallLog(getProviderName(), modelVersion(), 0, 0, 0, true, null));
         }
     }
 

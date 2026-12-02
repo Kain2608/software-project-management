@@ -1,17 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import {
+  classifyCheckoutError,
   classifyPosError,
   completeCashPayment,
   createDraftOrder,
-  getPosStatus,
   getReceipt,
+  releaseDevice,
   reserveOrder,
   selectDevice,
 } from './posApi.js'
 import CrossSellWidget from './CrossSellWidget.jsx'
 import PosCart from './PosCart.jsx'
-import WarrantyQrCode from '../qr/WarrantyQrCode.jsx'
+import ReceiptPreview from './ReceiptPreview.jsx'
+import {
+  buildReceiptItemLookup,
+  buildRequiredSerialSlots,
+  countSerialProgress,
+  findDuplicateLockedSerial,
+  serialSlotKey,
+} from './posCheckoutModel.js'
 import { addCartItem, toCrossSellCartItems } from './posCartModel.js'
 import {
   createLatestRequestGate,
@@ -20,30 +28,61 @@ import {
   isSamePosContext,
   retainCartForContext,
 } from './posCartContext.js'
-import StatusCard from '../../shared/components/StatusCard.jsx'
+import {
+  AlertCircleIcon,
+  AlertTriangleIcon,
+  BarcodeIcon,
+  CheckCircleIcon,
+  CloseIcon,
+  InfoIcon,
+  PrinterIcon,
+  ReceiptIcon,
+  SearchIcon,
+} from '../../shared/components/Icons.jsx'
 
 function shortIdentifier(value) {
   if (typeof value !== 'string' || value.length < 16) return value ?? '—'
   return `${value.slice(0, 8)}…${value.slice(-6)}`
 }
 
-function formatMinor(value) {
-  if (!Number.isSafeInteger(value)) return '—'
-  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(value)
+const vnd = new Intl.NumberFormat('vi-VN', {
+  style: 'currency',
+  currency: 'VND',
+  maximumFractionDigits: 0,
+})
+
+const CHECKOUT_STEPS = [
+  { id: 'draft', label: '1. Đơn nháp' },
+  { id: 'device_selection', label: '2. Gán Serial' },
+  { id: 'reserving', label: '3. Giữ hàng' },
+  { id: 'payment', label: '4. Tiền mặt' },
+  { id: 'completed', label: '5. Hóa đơn / QR' },
+]
+
+function stepRank(step) {
+  if (step === 'draft') return 0
+  if (step === 'device_selection') return 1
+  if (step === 'reserving') return 2
+  if (step === 'payment' || step === 'paying') return 3
+  if (step === 'completed') return 4
+  return -1
 }
 
-const vnd = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 0 })
-
-// Store/warehouse/cart must come from the real authenticated checkout flow.
-export default function PosPage({ accessToken = null, storeId = null, warehouseId = null, cartItems: providedCartItems = null, onCartItemsChange = null }) {
-  const [data, setData] = useState(null)
-  const [error, setError] = useState('')
-  const [orderId, setOrderId] = useState('')
+export default function PosPage({
+  accessToken = null,
+  storeId = null,
+  warehouseId = null,
+  userRole = null,
+  cartItems: providedCartItems = null,
+  onCartItemsChange = null,
+}) {
+  const [orderIdInput, setOrderIdInput] = useState('')
   const [receipt, setReceipt] = useState(null)
   const [receiptState, setReceiptState] = useState('idle')
   const [receiptMessage, setReceiptMessage] = useState('')
   const [localCartItems, setLocalCartItems] = useState([])
   const [cartMessage, setCartMessage] = useState('')
+  const [catalogCache, setCatalogCache] = useState([])
 
   // Checkout modal and multi-step flow
   const [checkoutModalOpen, setCheckoutModalOpen] = useState(false)
@@ -54,24 +93,51 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
   const [receiptFetchError, setReceiptFetchError] = useState('')
   const [serialInputs, setSerialInputs] = useState({})
   const [deviceLocks, setDeviceLocks] = useState({})
+  const [lockingSlots, setLockingSlots] = useState({})
   const [paidResult, setPaidResult] = useState(null)
   const [completedReceipt, setCompletedReceipt] = useState(null)
   const [checkoutError, setCheckoutError] = useState('')
   const [cashAmountInput, setCashAmountInput] = useState('')
 
   const authenticated = typeof accessToken === 'string' && accessToken.trim().length > 0
+  const canCheckout = !userRole || userRole === 'CASHIER'
   const controlled = Array.isArray(providedCartItems) && typeof onCartItemsChange === 'function'
   const currentContext = createPosContext({ accessToken, storeId, warehouseId })
   const previousContext = useRef(currentContext)
   const latestContext = useRef(currentContext)
   const receiptContext = useRef(null)
   const receiptRequestGate = useRef(null)
+  const checkoutInFlightRef = useRef(false)
   if (receiptRequestGate.current === null) receiptRequestGate.current = createLatestRequestGate()
   latestContext.current = currentContext
+
   const storedCartItems = controlled ? providedCartItems : localCartItems
   const cartItems = retainCartForContext(storedCartItems, previousContext.current, currentContext)
   const visibleReceipt = isSamePosContext(receiptContext.current, currentContext) ? receipt : null
   const crossSellCartItems = useMemo(() => toCrossSellCartItems(cartItems), [cartItems])
+
+  const receiptItemLookup = useMemo(
+    () => buildReceiptItemLookup(draftOrder?.items, cartItems, catalogCache),
+    [draftOrder, cartItems, catalogCache],
+  )
+
+  const serialProgress = useMemo(
+    () => countSerialProgress(draftOrder?.items || [], deviceLocks),
+    [draftOrder, deviceLocks],
+  )
+
+  const requiredSerialSlots = useMemo(
+    () => buildRequiredSerialSlots(draftOrder?.items || []),
+    [draftOrder],
+  )
+
+  const anySlotBusy = useMemo(
+    () => Object.values(lockingSlots).some(Boolean),
+    [lockingSlots],
+  )
+
+  const isCriticalMutationInFlight =
+    checkoutStep === 'draft' || checkoutStep === 'reserving' || checkoutStep === 'paying'
 
   useEffect(() => {
     if (isSamePosContext(previousContext.current, currentContext)) return
@@ -80,29 +146,68 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
     else setLocalCartItems([])
     receiptRequestGate.current.invalidate()
     receiptContext.current = null
-    setCartMessage('Phiên, cửa hàng hoặc kho đã thay đổi. Giỏ cục bộ cũ đã được xóa để kiểm tra lại tồn kho.')
+    setCartMessage('Phiên, cửa hàng hoặc kho đã thay đổi. Giỏ hàng tạm thời đã được làm mới.')
     setReceipt(null)
     setReceiptState('idle')
     setReceiptMessage('')
+    setCatalogCache([])
+    if (checkoutModalOpen) {
+      setCheckoutModalOpen(false)
+      setCheckoutStep('idle')
+      setDraftOrder(null)
+      setReservedOrder(null)
+      setDeviceLocks({})
+      setSerialInputs({})
+      setCheckoutError('')
+    }
   }, [accessToken, storeId, warehouseId, controlled, onCartItemsChange])
 
   useEffect(() => () => receiptRequestGate.current.invalidate(), [])
+
+  useEffect(() => {
+    if (!checkoutModalOpen) return undefined
+    const onKeyDown = (event) => {
+      if (event.key === 'Escape' && !isCriticalMutationInFlight) {
+        closeCheckout()
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [checkoutModalOpen, isCriticalMutationInFlight])
 
   function changeCart(nextItems) {
     if (controlled) onCartItemsChange?.(nextItems)
     else setLocalCartItems(nextItems)
   }
 
+  function handleCatalogLoaded(products) {
+    if (!Array.isArray(products) || products.length === 0) return
+    setCatalogCache((prev) => {
+      const merged = new Map(prev.map((p) => [p.productId.toLowerCase(), p]))
+      for (const product of products) {
+        if (product?.productId) merged.set(product.productId.toLowerCase(), product)
+      }
+      return Array.from(merged.values())
+    })
+  }
+
   function addVerifiedSuggestion(suggestion) {
     try {
       changeCart(addCartItem(cartItems, suggestion))
-      setCartMessage(`Đã thêm ${suggestion.name} vào giỏ cục bộ. Giá và tồn sẽ được kiểm tra lại khi tạo order.`)
+      setCartMessage(`Đã thêm "${suggestion.name}" vào giỏ hàng. Giá và tồn sẽ được kiểm tra lại khi tạo đơn.`)
+      return true
     } catch {
-      setCartMessage('Không thể thêm gợi ý vì dữ liệu không hợp lệ hoặc đã vượt tồn có thể bán.')
+      setCartMessage('Không thể thêm sản phẩm gợi ý vì dữ liệu không hợp lệ hoặc đã vượt tồn khả dụng.')
+      return false
     }
   }
 
   async function startCheckout() {
+    if (checkoutInFlightRef.current) return
+    if (!canCheckout) {
+      setCartMessage('Tài khoản hiện tại không có quyền tạo đơn và thu tiền tại quầy (dành cho Thu ngân).')
+      return
+    }
     if (!authenticated || !storeId || !warehouseId) {
       setCartMessage('Cần phiên đăng nhập, cửa hàng và kho bán hàng hợp lệ để tạo đơn.')
       return
@@ -111,6 +216,8 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
       setCartMessage('Giỏ hàng đang trống.')
       return
     }
+
+    checkoutInFlightRef.current = true
     setCheckoutModalOpen(true)
     setCheckoutStep('draft')
     setCheckoutError('')
@@ -120,6 +227,7 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
     setReceiptFetchError('')
     setSerialInputs({})
     setDeviceLocks({})
+    setLockingSlots({})
     setPaidResult(null)
     setCompletedReceipt(null)
     setCashAmountInput('')
@@ -136,27 +244,37 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
         accessToken,
       )
       setDraftOrder(order)
-      // DRAFT total_amount is not authoritative for payment; wait for Reserve response
       setCheckoutStep('device_selection')
     } catch (err) {
-      const classified = classifyPosError(err)
+      const classified = classifyCheckoutError(err, 'draft')
       setCheckoutError(classified.message)
       setCheckoutStep('error')
+    } finally {
+      checkoutInFlightRef.current = false
     }
   }
 
-  async function handleLockSerial(orderItemId) {
-    const serial = serialInputs[orderItemId]?.trim()
+  async function handleLockSerial(orderItemId, slotKey) {
+    if (lockingSlots[slotKey] || deviceLocks[slotKey]) return
+    const serial = serialInputs[slotKey]?.trim()
     if (!serial) {
-      setCheckoutError('Vui lòng nhập số Serial / IMEI của thiết bị.')
+      setCheckoutError('Vui lòng nhập số Serial / IMEI của thiết bị trước khi gán.')
       return
     }
+
+    const duplicate = findDuplicateLockedSerial(serial, deviceLocks, slotKey)
+    if (duplicate) {
+      setCheckoutError(`Serial "${serial}" đã được gán cho một thiết bị khác trong đơn hàng này.`)
+      return
+    }
+
     setCheckoutError('')
+    setLockingSlots((prev) => ({ ...prev, [slotKey]: true }))
     try {
-      const orderId = draftOrder.id || draftOrder.order_id
+      const targetOrderId = draftOrder.id || draftOrder.order_id
       const res = await selectDevice(
         {
-          orderId,
+          orderId: targetOrderId,
           orderItemId,
           storeId,
           serial,
@@ -165,30 +283,68 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
       )
       setDeviceLocks((prev) => ({
         ...prev,
-        [orderItemId]: { deviceId: res.device_id, status: res.status || 'SELECTED', serial },
+        [slotKey]: {
+          deviceId: res.device_id,
+          status: res.status || 'SELECTED',
+          serial,
+          orderItemId,
+        },
       }))
     } catch (err) {
-      const classified = classifyPosError(err)
+      const classified = classifyCheckoutError(err, 'device_selection')
       setCheckoutError(classified.message)
+    } finally {
+      setLockingSlots((prev) => ({ ...prev, [slotKey]: false }))
+    }
+  }
+
+  async function handleReleaseSerial(slotKey) {
+    const lock = deviceLocks[slotKey]
+    if (!lock?.deviceId || lockingSlots[slotKey]) return
+    setCheckoutError('')
+    setLockingSlots((prev) => ({ ...prev, [slotKey]: true }))
+    try {
+      const targetOrderId = draftOrder.id || draftOrder.order_id
+      await releaseDevice({ orderId: targetOrderId, deviceId: lock.deviceId }, accessToken)
+      setDeviceLocks((prev) => {
+        const next = { ...prev }
+        delete next[slotKey]
+        return next
+      })
+    } catch (err) {
+      const classified = classifyCheckoutError(err, 'device_selection')
+      setCheckoutError(classified.message)
+    } finally {
+      setLockingSlots((prev) => ({ ...prev, [slotKey]: false }))
     }
   }
 
   async function handleReserveOrder() {
+    if (checkoutInFlightRef.current || anySlotBusy) return
+    if (!serialProgress.complete) {
+      setCheckoutError(
+        `Cần gán đủ ${serialProgress.total} Serial/IMEI trước khi giữ hàng (hiện đã gán ${serialProgress.assigned}/${serialProgress.total}).`,
+      )
+      return
+    }
+
+    checkoutInFlightRef.current = true
     setCheckoutError('')
     setCheckoutStep('reserving')
     try {
-      const orderId = draftOrder.id || draftOrder.order_id
-      const reserveResult = await reserveOrder(orderId, accessToken)
+      const targetOrderId = draftOrder.id || draftOrder.order_id
+      const reserveResult = await reserveOrder(targetOrderId, accessToken)
       setReservedOrder(reserveResult)
-      // Authoritative total amount must come from the reserveOrder response
       const authoritativeTotal = Number(reserveResult.total_amount) || 0
       setCashAmountInput(String(authoritativeTotal))
       setCashierConfirmed(false)
       setCheckoutStep('payment')
     } catch (err) {
-      const classified = classifyPosError(err)
+      const classified = classifyCheckoutError(err, 'reserving')
       setCheckoutError(classified.message)
       setCheckoutStep('device_selection')
+    } finally {
+      checkoutInFlightRef.current = false
     }
   }
 
@@ -203,52 +359,54 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
     Math.abs(parsedCashAmount - authoritativeAmount) < 0.001
 
   async function handleCompleteCashPayment() {
+    if (checkoutInFlightRef.current) return
     if (!isCashAmountValid || !cashierConfirmed) {
-      setCheckoutError('Số tiền thu không khớp hoặc nhân viên chưa xác nhận đã thu đủ tiền mặt.')
+      setCheckoutError('Số tiền thu không khớp hoặc thu ngân chưa xác nhận đã kiểm đếm đủ tiền mặt.')
       return
     }
+    checkoutInFlightRef.current = true
     setCheckoutError('')
     setCheckoutStep('paying')
     try {
-      const orderId = draftOrder.id || draftOrder.order_id
-      const amount = parsedCashAmount
-      const paid = await completeCashPayment({ orderId, amount }, accessToken)
+      const targetOrderId = draftOrder.id || draftOrder.order_id
+      const paid = await completeCashPayment({ orderId: targetOrderId, amount: parsedCashAmount }, accessToken)
       setPaidResult(paid)
 
-      // Fetch authentic official receipt; no fabricated fallback or multiplying VND by 100
       setReceiptFetchError('')
       try {
-        const rcpt = await getReceipt(orderId, accessToken)
+        const rcpt = await getReceipt(targetOrderId, accessToken)
         setCompletedReceipt(rcpt)
       } catch {
         setCompletedReceipt(null)
-        setReceiptFetchError('Không thể nạp hóa đơn chính thức từ hệ thống. Vui lòng bấm "Tải lại hóa đơn".')
+        setReceiptFetchError('Đã ghi nhận thanh toán thành công nhưng chưa tải được biên nhận. Vui lòng bấm "Tải lại biên nhận".')
       }
 
-      // Order completed: clear cart
       changeCart([])
       setCheckoutStep('completed')
     } catch (err) {
-      const classified = classifyPosError(err)
+      const classified = classifyCheckoutError(err, 'payment')
       setCheckoutError(classified.message)
       setCheckoutStep('payment')
+    } finally {
+      checkoutInFlightRef.current = false
     }
   }
 
   async function handleRetryFetchReceipt() {
     setReceiptFetchError('')
-    const orderId = draftOrder?.id || draftOrder?.order_id || paidResult?.order_id
-    if (!orderId) return
+    const targetOrderId = draftOrder?.id || draftOrder?.order_id || paidResult?.order_id
+    if (!targetOrderId) return
     try {
-      const rcpt = await getReceipt(orderId, accessToken)
+      const rcpt = await getReceipt(targetOrderId, accessToken)
       setCompletedReceipt(rcpt)
     } catch {
       setCompletedReceipt(null)
-      setReceiptFetchError('Không thể nạp hóa đơn chính thức từ hệ thống. Vui lòng bấm "Tải lại hóa đơn".')
+      setReceiptFetchError('Chưa thể tải biên nhận từ máy chủ. Vui lòng thử lại.')
     }
   }
 
   function closeCheckout() {
+    if (isCriticalMutationInFlight) return
     setCheckoutModalOpen(false)
     setCheckoutStep('idle')
     setDraftOrder(null)
@@ -258,20 +416,9 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
     setReceiptFetchError('')
     setPaidResult(null)
     setCompletedReceipt(null)
-  }
-
-  function handlePrintReceipt() {
-    window.print()
-  }
-
-  async function checkBackend() {
-    try {
-      setError('')
-      setData(await getPosStatus())
-    } catch {
-      setData(null)
-      setError('Không kết nối được Backend POS. Hãy kiểm tra Spring Boot đang chạy ở cổng 8080.')
-    }
+    setDeviceLocks({})
+    setSerialInputs({})
+    setLockingSlots({})
   }
 
   async function loadReceipt(event) {
@@ -281,20 +428,26 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
     setReceipt(null)
     if (!authenticated) {
       setReceiptState('auth-required')
-      setReceiptMessage('Cần phiên JWT hợp lệ trước khi đọc hóa đơn.')
+      setReceiptMessage('Cần phiên đăng nhập hợp lệ trước khi tra cứu hóa đơn.')
+      return
+    }
+    const trimmedOrderId = orderIdInput.trim()
+    if (!trimmedOrderId) {
+      setReceiptState('error')
+      setReceiptMessage('Vui lòng nhập mã UUID đơn hàng đã thanh toán.')
       return
     }
     const requestContext = createPosContext({ accessToken, storeId, warehouseId })
     const request = receiptRequestGate.current.start()
     setReceiptState('loading')
-    setReceiptMessage('Đang tải dữ liệu hóa đơn đã thanh toán…')
+    setReceiptMessage('Đang tải biên nhận đơn hàng…')
     try {
-      const loadedReceipt = await getReceipt(orderId, accessToken, request.signal)
+      const loadedReceipt = await getReceipt(trimmedOrderId, accessToken, request.signal)
       if (!isRequestCurrentForContext(receiptRequestGate.current, request, requestContext, latestContext.current)) return
       receiptContext.current = requestContext
       setReceipt(loadedReceipt)
       setReceiptState('success')
-      setReceiptMessage('Đã tải bản xem trước. Đây không phải bằng chứng hóa đơn điện tử đã phát hành.')
+      setReceiptMessage('Đã tải biên nhận bán hàng hợp lệ.')
     } catch (requestError) {
       if (!isRequestCurrentForContext(receiptRequestGate.current, request, requestContext, latestContext.current)) return
       const classified = classifyPosError(requestError)
@@ -303,22 +456,25 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
     }
   }
 
-  return (
-    <section className="pos-module" aria-labelledby="pos-title">
-      <div className="pos-module__utilities">
-        <div>
-          <p className="eyebrow">MODULE 2 · POS</p>
-          <h2 id="pos-title">Chọn sản phẩm và lập giỏ hàng</h2>
-        </div>
-        <button type="button" onClick={checkBackend}>Kiểm tra Backend</button>
-      </div>
+  const currentRank = stepRank(checkoutStep)
 
-      <div className={`pos-business-state${cartItems.length ? ' pos-business-state--active' : ''}`} role="status">
-        <strong>{cartItems.length ? `Giỏ hàng có ${cartItems.length} dòng sản phẩm` : 'Giỏ hàng đang trống'}</strong>
-        <span>{cartItems.length
-          ? 'Giỏ này là bản nháp tại trình duyệt; backend phải xác nhận lại giá, tồn và Serial trước khi tạo đơn.'
-          : 'Chọn sản phẩm và thiết bị để bắt đầu. Truy cập Catalog/Stock yêu cầu phiên JWT và kho bán hàng hợp lệ.'}</span>
-      </div>
+  return (
+    <section
+      className={`pos-module${checkoutModalOpen ? ' pos-module--checkout-open' : ''}`}
+      aria-labelledby="pos-title"
+    >
+      <h2 id="pos-title" className="sr-only">
+        Không gian bán hàng tại quầy
+      </h2>
+
+      {!canCheckout && (
+        <div className="sasms-banner sasms-banner--info pos-role-banner" role="status">
+          <InfoIcon size={17} />
+          <span>
+            <strong>Chế độ xem — Quản lý cửa hàng:</strong> Bạn có thể tra cứu danh mục, tồn kho và hóa đơn đã thanh toán. Thao tác tạo đơn, giữ Serial và thu tiền mặt thuộc quyền Thu ngân.
+          </span>
+        </div>
+      )}
 
       <PosCart
         accessToken={accessToken}
@@ -329,6 +485,9 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
         message={cartMessage}
         onMessageChange={setCartMessage}
         onCheckout={startCheckout}
+        onCatalogLoaded={handleCatalogLoaded}
+        canCheckout={canCheckout}
+        checkoutDisabledReason="Vai trò Quản lý cửa hàng không có quyền thu ngân tại quầy."
       />
 
       <div className="pos-followup">
@@ -337,111 +496,123 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
           storeId={storeId}
           warehouseId={warehouseId}
           cartItems={crossSellCartItems}
+          userRole={userRole}
           onReviewSuggestion={addVerifiedSuggestion}
         />
 
         <section className="pos-receipt-panel" aria-labelledby="pos-receipt-title">
-          <h3 id="pos-receipt-title" className="pos-receipt-panel__heading">Tra cứu hóa đơn</h3>
-          <p className="pos-receipt-panel__description">Xem hóa đơn của đơn PAID trong phạm vi được cấp quyền. In bằng hộp thoại trình duyệt.</p>
+          <div className="pos-receipt-panel__header">
+            <ReceiptIcon size={18} />
+            <div>
+              <h3 id="pos-receipt-title" className="pos-receipt-panel__heading">
+                Tra cứu &amp; In lại hóa đơn
+              </h3>
+              <p className="pos-receipt-panel__description">
+                Nhập mã định danh đơn hàng đã thanh toán để xem lại biên nhận và mã QR bảo hành.
+              </p>
+            </div>
+          </div>
+
           <form className="receipt-form" onSubmit={loadReceipt}>
-            <label htmlFor="receipt-order-id">
-              Mã UUID đơn hàng
+            <div className="receipt-form__row">
+              <label htmlFor="receipt-order-id" className="sr-only">
+                Mã đơn hàng đã thanh toán
+              </label>
               <input
                 id="receipt-order-id"
-                value={orderId}
-                onChange={(event) => setOrderId(event.target.value)}
-                placeholder="00000000-0000-0000-0000-000000000000"
+                value={orderIdInput}
+                onChange={(event) => setOrderIdInput(event.target.value)}
+                placeholder="Nhập mã đơn hàng đã thanh toán…"
                 required
               />
-            </label>
-            <button type="submit" disabled={receiptState === 'loading'}>
-              {receiptState === 'loading' ? 'Đang tải…' : 'Xem hóa đơn'}
-            </button>
+              <button type="submit" disabled={receiptState === 'loading'}>
+                <SearchIcon size={15} />
+                <span>{receiptState === 'loading' ? 'Đang tải…' : 'Tra cứu'}</span>
+              </button>
+            </div>
           </form>
 
-          {receiptMessage && <p className={`receipt-message receipt-message--${receiptState}`}>{receiptMessage}</p>}
+          {receiptMessage && (
+            <p className={`receipt-message receipt-message--${receiptState}`} role="status">
+              {receiptMessage}
+            </p>
+          )}
 
           {visibleReceipt && (
-            <article className="receipt-preview" aria-label="Bản xem trước hóa đơn">
-              <header>
-                <div><strong>SASMS</strong><span>HÓA ĐƠN BÁN HÀNG</span></div>
-                <small>Đơn: {shortIdentifier(visibleReceipt.order_id)}</small>
-              </header>
-              <dl>
-                <div><dt>Thanh toán lúc</dt><dd>{new Date(visibleReceipt.paid_at).toLocaleString('vi-VN')}</dd></div>
-                <div><dt>Tổng tiền</dt><dd>{formatMinor(visibleReceipt.total_minor)}</dd></div>
-              </dl>
-              <ul>
-                {visibleReceipt.items.map((item) => (
-                  <li key={item.device_id}>
-                    <span>{shortIdentifier(item.sku_id)} · {item.serial_masked}</span>
-                    <strong>{formatMinor(item.price_minor)}</strong>
-                  </li>
-                ))}
-              </ul>
-              {visibleReceipt.lookup_qr_token && (
-                <div className="receipt-preview__warranty-qr">
-                  <p className="receipt-preview__qr-label">QR BẢO HÀNH THIẾT BỊ</p>
-                  <WarrantyQrCode
-                    payload={visibleReceipt.lookup_qr_token}
-                    size={140}
-                    ariaLabel="Mã QR tra cứu bảo hành thiết bị"
-                  />
-                  <div className="receipt-preview__qr-code" style={{ fontSize: '11px', color: '#647a91', marginTop: '6px' }}>
-                    {visibleReceipt.lookup_qr_token}
-                  </div>
-                  <small>Quét mã để tra cứu tình trạng bảo hành chính hãng</small>
-                </div>
-              )}
-              <button type="button" onClick={() => window.print()}>Mở bản xem trước in</button>
-              <small>Đóng hoặc lỗi hộp thoại in không làm thay đổi trạng thái đơn hàng.</small>
-            </article>
+            <div className="pos-receipt-preview-wrap">
+              <ReceiptPreview
+                receipt={visibleReceipt}
+                itemLookup={receiptItemLookup}
+                ariaLabel="Bản xem trước hóa đơn tra cứu"
+              />
+            </div>
           )}
         </section>
       </div>
 
-      <p className="pos-scope-note">Quy trình Checkout, giữ Serial/IMEI và thanh toán tiền mặt được xác thực nguyên tử qua backend PostgreSQL (Order-First).</p>
-
       {checkoutModalOpen && (
-        <div className="pos-checkout-backdrop" role="dialog" aria-modal="true" aria-labelledby="pos-checkout-title">
+        <div
+          className="pos-checkout-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="pos-checkout-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isCriticalMutationInFlight) closeCheckout()
+          }}
+        >
           <div className="pos-checkout-dialog">
             <header className="pos-checkout-dialog__header">
               <div>
-                <p className="eyebrow">S2-02 · QUY TRÌNH THANH TOÁN</p>
                 <h3 id="pos-checkout-title">Thanh toán đơn hàng tại quầy</h3>
-                <p>Order-First: DRAFT → Gán Serial → Reserve → Thu tiền mặt (PAID)</p>
+                <p>Xác nhận đơn hàng, gán Serial từng thiết bị, giữ hàng và thu tiền mặt.</p>
               </div>
-              <button type="button" className="pos-checkout-dialog__close" onClick={closeCheckout} aria-label="Đóng">&times;</button>
+              <button
+                type="button"
+                className="pos-checkout-dialog__close"
+                onClick={closeCheckout}
+                disabled={isCriticalMutationInFlight}
+                aria-label="Đóng cửa sổ thanh toán"
+                title={isCriticalMutationInFlight ? 'Đang xử lý giao dịch, vui lòng đợi…' : 'Đóng'}
+              >
+                <CloseIcon size={18} />
+              </button>
             </header>
 
-            <nav className="pos-checkout-steps" aria-label="Các bước thanh toán">
-              <span className={`pos-checkout-step${checkoutStep === 'draft' ? ' pos-checkout-step--active' : ['device_selection', 'reserving', 'payment', 'paying', 'completed'].includes(checkoutStep) ? ' pos-checkout-step--done' : ''}`}>
-                1. Tạo nháp
-              </span>
-              <span className={`pos-checkout-step${checkoutStep === 'device_selection' ? ' pos-checkout-step--active' : ['reserving', 'payment', 'paying', 'completed'].includes(checkoutStep) ? ' pos-checkout-step--done' : ''}`}>
-                2. Gán Serial
-              </span>
-              <span className={`pos-checkout-step${checkoutStep === 'reserving' ? ' pos-checkout-step--active' : ['payment', 'paying', 'completed'].includes(checkoutStep) ? ' pos-checkout-step--done' : ''}`}>
-                3. Giữ hàng
-              </span>
-              <span className={`pos-checkout-step${['payment', 'paying'].includes(checkoutStep) ? ' pos-checkout-step--active' : checkoutStep === 'completed' ? ' pos-checkout-step--done' : ''}`}>
-                4. Tiền mặt
-              </span>
-              <span className={`pos-checkout-step${checkoutStep === 'completed' ? ' pos-checkout-step--active' : ''}`}>
-                5. Hóa đơn / QR
-              </span>
+            <nav className="pos-checkout-steps" aria-label="Tiến trình thanh toán">
+              {CHECKOUT_STEPS.map((stepObj, idx) => {
+                const isDone = checkoutStep === 'completed'
+                  ? idx < 4
+                  : currentRank > idx
+                const isActive = checkoutStep === 'completed'
+                  ? idx === 4
+                  : currentRank === idx
+                return (
+                  <span
+                    key={stepObj.id}
+                    className={`pos-checkout-step${isActive ? ' pos-checkout-step--active' : ''}${isDone ? ' pos-checkout-step--done' : ''}`}
+                    aria-current={isActive ? 'step' : undefined}
+                  >
+                    {stepObj.label}
+                  </span>
+                )
+              })}
             </nav>
 
             <div className="pos-checkout-dialog__body">
               {checkoutError && (
-                <div className="pos-cart__notice" style={{ background: '#fdf2f2', color: '#9b2c2c', borderColor: '#f8b4b4' }} role="alert">
-                  <strong>Lỗi xử lý:</strong> {checkoutError}
+                <div className="sasms-banner sasms-banner--danger pos-checkout-notice-print-hide" role="alert">
+                  <AlertCircleIcon size={17} />
+                  <div>
+                    <strong>Không thể thực hiện:</strong> {checkoutError}
+                  </div>
                 </div>
               )}
 
               {checkoutStep === 'draft' && (
-                <div style={{ textAlign: 'center', padding: '32px 0' }}>
-                  <p>Đang tạo đơn hàng nháp (DRAFT) với giá chuẩn từ Catalog...</p>
+                <div className="pos-checkout-loading">
+                  <span className="pos-checkout-spinner" aria-hidden="true" />
+                  <strong>Đang khởi tạo đơn hàng nháp…</strong>
+                  <p>Hệ thống đang kiểm tra lại giá niêm yết và hiệu lực sản phẩm trong danh mục.</p>
                 </div>
               )}
 
@@ -449,53 +620,120 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
                 <>
                   <div className="pos-checkout-order-summary">
                     <div>
-                      <span>Mã đơn hàng: <strong>{draftOrder.code}</strong></span>
-                      <small style={{ display: 'block', color: '#647a91' }}>ID: {shortIdentifier(draftOrder.id || draftOrder.order_id)}</small>
+                      <small>Mã đơn hàng</small>
+                      <strong>{draftOrder.code || shortIdentifier(draftOrder.id || draftOrder.order_id)}</strong>
                     </div>
                     <div>
-                      <span>Tổng tiền: <strong>{vnd.format(draftOrder.total_amount)}</strong></span>
+                      <small>Tiến độ gán Serial</small>
+                      <strong className={serialProgress.complete ? 'text-success' : ''}>
+                        {serialProgress.assigned} / {serialProgress.total} thiết bị
+                      </strong>
+                    </div>
+                    <div>
+                      <small>Tổng tiền dự kiến</small>
+                      <strong className="tabular-nums">{vnd.format(draftOrder.total_amount)}</strong>
                     </div>
                   </div>
 
-                  <h4>Chọn thiết bị (Serial / IMEI)</h4>
-                  <p style={{ margin: 0, fontSize: '12px', color: '#647a91' }}>
-                    Nhập Serial hoặc IMEI cho từng dòng sản phẩm để khóa thiết bị vào đơn nháp trước khi giữ hàng.
-                  </p>
+                  <div className="pos-serial-section-head">
+                    <div>
+                      <h4>Gán Serial / IMEI thiết bị vật lý</h4>
+                      <p>Nhập hoặc quét Serial cho từng thiết bị trong đơn, sau đó bấm “Gán Serial” trước khi giữ hàng.</p>
+                    </div>
+                    {serialProgress.complete ? (
+                      <span className="sasms-badge sasms-badge--success">
+                        <CheckCircleIcon size={13} /> Đã đủ thiết bị
+                      </span>
+                    ) : (
+                      <span className="sasms-badge sasms-badge--warn">
+                        Còn thiếu {serialProgress.total - serialProgress.assigned} Serial
+                      </span>
+                    )}
+                  </div>
 
                   <div className="pos-serial-list">
                     {(draftOrder.items || []).map((item, idx) => {
                       const itemId = item.order_item_id || item.id || `item-${idx}`
-                      const lock = deviceLocks[itemId]
+                      const qty = Number.isInteger(item.quantity) && item.quantity > 0 ? item.quantity : 1
+                      const itemSlots = Array.from({ length: qty }, (_, slotIndex) => ({
+                        slotIndex,
+                        slotKey: serialSlotKey(itemId, slotIndex),
+                      }))
+
                       return (
                         <div key={itemId} className="pos-serial-item">
                           <div className="pos-serial-item__header">
-                            <strong>{item.name || `Sản phẩm ${shortIdentifier(item.product_id)}`} (SL: {item.quantity})</strong>
-                            <span>{vnd.format(item.line_total || item.unit_price * item.quantity)}</span>
+                            <div>
+                              <strong>{item.product_name || item.name || 'Sản phẩm chưa rõ tên'}</strong>
+                              <small className="pos-serial-item__sku">
+                                SKU: <code>{item.sku || '—'}</code> · Số lượng: {qty}
+                              </small>
+                            </div>
+                            <span className="pos-serial-item__amount tabular-nums">
+                              {vnd.format(item.line_total || item.unit_price * qty)}
+                            </span>
                           </div>
-                          <div className="pos-serial-item__controls">
-                            <input
-                              type="text"
-                              placeholder="Nhập Serial hoặc IMEI (VD: S2-SER-0001)"
-                              value={serialInputs[itemId] || ''}
-                              onChange={(e) => {
-                                const val = e.target.value
-                                setSerialInputs((prev) => ({ ...prev, [itemId]: val }))
-                              }}
-                              disabled={Boolean(lock)}
-                            />
-                            <button
-                              type="button"
-                              className="pos-checkout-btn-secondary"
-                              onClick={() => handleLockSerial(itemId)}
-                              disabled={Boolean(lock)}
-                            >
-                              {lock ? 'Đã gán' : 'Gán Serial'}
-                            </button>
-                            {lock ? (
-                              <span className="pos-serial-badge pos-serial-badge--selected">ĐÃ KHÓA ({lock.serial})</span>
-                            ) : (
-                              <span className="pos-serial-badge pos-serial-badge--pending">Chờ Serial</span>
-                            )}
+
+                          <div className="pos-serial-slots">
+                            {itemSlots.map(({ slotIndex, slotKey }) => {
+                              const lock = deviceLocks[slotKey]
+                              const slotBusy = Boolean(lockingSlots[slotKey])
+                              return (
+                                <div key={slotKey} className="pos-serial-slot">
+                                  {qty > 1 && (
+                                    <span className="pos-serial-slot__label">
+                                      Thiết bị #{slotIndex + 1}/{qty}
+                                    </span>
+                                  )}
+                                  <div className="pos-serial-item__controls">
+                                    <div className="pos-serial-input-wrap">
+                                      <BarcodeIcon size={16} />
+                                      <input
+                                        type="text"
+                                        aria-label={`Serial cho ${item.product_name || item.sku} thiết bị ${slotIndex + 1}`}
+                                        placeholder="Nhập hoặc quét Serial / IMEI trên thiết bị…"
+                                        value={serialInputs[slotKey] || ''}
+                                        onChange={(e) => {
+                                          const val = e.target.value
+                                          setSerialInputs((prev) => ({ ...prev, [slotKey]: val }))
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' && !lock && !slotBusy) {
+                                            e.preventDefault()
+                                            void handleLockSerial(itemId, slotKey)
+                                          }
+                                        }}
+                                        disabled={Boolean(lock) || slotBusy}
+                                      />
+                                    </div>
+                                    {lock ? (
+                                      <>
+                                        <span className="sasms-badge sasms-badge--success">
+                                          <CheckCircleIcon size={13} /> Đã khóa ({lock.serial})
+                                        </span>
+                                        <button
+                                          type="button"
+                                          className="pos-checkout-btn-ghost"
+                                          onClick={() => handleReleaseSerial(slotKey)}
+                                          disabled={slotBusy}
+                                        >
+                                          {slotBusy ? 'Đang gỡ…' : 'Đổi Serial'}
+                                        </button>
+                                      </>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="pos-checkout-btn-secondary"
+                                        onClick={() => handleLockSerial(itemId, slotKey)}
+                                        disabled={slotBusy}
+                                      >
+                                        {slotBusy ? 'Đang kiểm tra…' : 'Gán Serial'}
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              )
+                            })}
                           </div>
                         </div>
                       )
@@ -505,8 +743,10 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
               )}
 
               {checkoutStep === 'reserving' && (
-                <div style={{ textAlign: 'center', padding: '32px 0' }}>
-                  <p>Đang thực hiện giữ hàng (RESERVE) và khóa thiết bị 10 phút...</p>
+                <div className="pos-checkout-loading">
+                  <span className="pos-checkout-spinner" aria-hidden="true" />
+                  <strong>Đang giữ hàng và khóa thiết bị…</strong>
+                  <p>Hệ thống đang xác nhận giữ tồn kho 10 phút và tính tổng tiền chính thức.</p>
                 </div>
               )}
 
@@ -514,47 +754,72 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
                 <>
                   <div className="pos-checkout-order-summary">
                     <div>
-                      <span>Đơn hàng đã giữ: <strong>{draftOrder?.code || shortIdentifier(reservedOrder?.order_id)}</strong></span>
-                      <small style={{ display: 'block', color: '#276729' }}>Trạng thái: RESERVED</small>
+                      <small>Đơn hàng đã giữ (10 phút)</small>
+                      <strong>{draftOrder?.code || shortIdentifier(reservedOrder?.order_id)}</strong>
                     </div>
                     <div>
-                      <span>Cần thanh toán (Reserve): <strong>{vnd.format(authoritativeAmount || 0)}</strong></span>
+                      <small>Số thiết bị đã giữ</small>
+                      <strong>{requiredSerialSlots.length} thiết bị</strong>
+                    </div>
+                    <div>
+                      <small>Số tiền cần thu</small>
+                      <strong className="pos-checkout-amount-due tabular-nums">
+                        {vnd.format(authoritativeAmount || 0)}
+                      </strong>
                     </div>
                   </div>
 
+                  <div className="pos-reserved-devices-summary">
+                    <h5>Danh sách thiết bị đã khóa giữ</h5>
+                    <ul>
+                      {requiredSerialSlots.map((slot) => {
+                        const lock = deviceLocks[slot.key]
+                        return (
+                          <li key={slot.key}>
+                            <span>
+                              <strong>{slot.productName}</strong>{' '}
+                              <small>({slot.sku})</small>
+                            </span>
+                            <code>{lock?.serial || '—'}</code>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+
                   <div className="pos-cash-confirm">
-                    <h4>Xác nhận thanh toán tiền mặt (Cash)</h4>
-                    <p style={{ margin: 0, fontSize: '12px', color: '#647a91' }}>
-                      Theo quy định hệ thống, số tiền thu thực tế phải bằng chính xác tổng giá trị đơn hàng ({vnd.format(authoritativeAmount || 0)}).
+                    <div className="pos-cash-confirm__head">
+                      <h4>Xác nhận thanh toán tiền mặt</h4>
+                      <span className="sasms-badge sasms-badge--info">Thu ngân đối soát trực tiếp</span>
+                    </div>
+                    <p>
+                      Số tiền thu thực tế phải khớp chính xác tổng giá trị đơn hàng đã giữ:{' '}
+                      <strong className="tabular-nums">{vnd.format(authoritativeAmount || 0)}</strong>.
                     </p>
-                    <label>
-                      Số tiền mặt thu từ khách (VNĐ)
+                    <label className="pos-cash-confirm__amount-field">
+                      <span>Số tiền mặt thu từ khách (VNĐ)</span>
                       <input
                         type="number"
+                        inputMode="numeric"
                         value={cashAmountInput}
                         onChange={(e) => {
                           setCashAmountInput(e.target.value)
                           setCashierConfirmed(false)
                         }}
-                        placeholder="Nhập số tiền thực thu"
+                        placeholder="Nhập chính xác số tiền cần thu"
                         disabled={checkoutStep === 'paying'}
                       />
                     </label>
                     {!isCashAmountValid && cashAmountInput.trim() !== '' && (
-                      <p style={{ color: '#c92a2a', fontSize: '12px', margin: '4px 0 0' }}>
-                        Số tiền nhập không khớp với tổng tiền chính thức ({vnd.format(authoritativeAmount || 0)}).
+                      <p className="pos-cash-confirm__mismatch" role="alert">
+                        <AlertTriangleIcon size={15} />
+                        <span>
+                          Số tiền nhập chưa khớp với tổng tiền chính thức ({vnd.format(authoritativeAmount || 0)}).
+                        </span>
                       </p>
                     )}
                     <label
-                      className="pos-cash-confirm__checkbox-label"
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '8px',
-                        marginTop: '12px',
-                        cursor: isCashAmountValid ? 'pointer' : 'not-allowed',
-                        opacity: isCashAmountValid ? 1 : 0.6,
-                      }}
+                      className={`pos-cash-confirm__checkbox-label${!isCashAmountValid ? ' pos-cash-confirm__checkbox-label--disabled' : ''}`}
                     >
                       <input
                         type="checkbox"
@@ -562,7 +827,11 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
                         onChange={(e) => setCashierConfirmed(e.target.checked)}
                         disabled={!isCashAmountValid || checkoutStep === 'paying'}
                       />
-                      <span>Thu ngân xác nhận đã kiểm đếm và nhận đủ {vnd.format(authoritativeAmount || 0)} tiền mặt từ khách</span>
+                      <span>
+                        Tôi xác nhận đã kiểm đếm và nhận đủ{' '}
+                        <strong className="tabular-nums">{vnd.format(authoritativeAmount || 0)}</strong>{' '}
+                        tiền mặt từ khách hàng.
+                      </span>
                     </label>
                   </div>
                 </>
@@ -570,62 +839,41 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
 
               {checkoutStep === 'completed' && paidResult && (
                 <>
-                  <div className="pos-cart__notice" style={{ background: '#e2f0d9', color: '#276729', borderColor: '#b2d8a4' }}>
-                    <strong>Thanh toán thành công!</strong> Đơn hàng đã chuyển sang trạng thái PAID, thiết bị chuyển sang SOLD.
+                  <div className="sasms-banner sasms-banner--success pos-checkout-notice-print-hide" role="status">
+                    <CheckCircleIcon size={18} />
+                    <div>
+                      <strong>Thanh toán hoàn tất!</strong> Đơn hàng đã thanh toán thành công và thiết bị đã ghi nhận xuất bán.
+                    </div>
                   </div>
 
                   {receiptFetchError && (
-                    <div className="pos-cart__notice" style={{ background: '#fff5f5', color: '#c92a2a', borderColor: '#ffc9c9' }} role="alert">
-                      <strong>Lỗi tải hóa đơn:</strong> {receiptFetchError}
-                      <div style={{ marginTop: '8px' }}>
+                    <div className="sasms-banner sasms-banner--danger pos-checkout-notice-print-hide" role="alert">
+                      <AlertCircleIcon size={18} />
+                      <div style={{ display: 'grid', gap: 8 }}>
+                        <span>{receiptFetchError}</span>
                         <button
                           type="button"
                           className="pos-checkout-btn-secondary"
                           onClick={handleRetryFetchReceipt}
+                          style={{ justifySelf: 'start' }}
                         >
-                          Tải lại hóa đơn
+                          Tải lại biên nhận
                         </button>
                       </div>
                     </div>
                   )}
 
                   {completedReceipt && (
-                    <article className="receipt-preview" aria-label="Bản xem trước hóa đơn đã thanh toán">
-                      <header>
-                        <div><strong>SASMS</strong><span>HÓA ĐƠN BÁN HÀNG</span></div>
-                        <small>Mã đơn: {draftOrder?.code || shortIdentifier(paidResult.order_id)}</small>
-                        <small>Số hóa đơn: {paidResult.invoice_number}</small>
-                      </header>
-                      <dl>
-                        <div><dt>Phương thức</dt><dd>TIỀN MẶT (CASH)</dd></div>
-                        <div><dt>Thời gian</dt><dd>{new Date(paidResult.paid_at || paidResult.captured_at || Date.now()).toLocaleString('vi-VN')}</dd></div>
-                        <div><dt>Đã thanh toán</dt><dd>{vnd.format(paidResult.amount)}</dd></div>
-                      </dl>
-                      {completedReceipt.items && completedReceipt.items.length > 0 && (
-                        <ul>
-                          {completedReceipt.items.map((item) => (
-                            <li key={item.device_id}>
-                              <span>{shortIdentifier(item.sku_id || item.product_id)} · {item.serial_masked}</span>
-                              <strong>{formatMinor(item.price_minor)}</strong>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      {completedReceipt.lookup_qr_token && (
-                        <div className="receipt-preview__warranty-qr">
-                          <p className="receipt-preview__qr-label">QR BẢO HÀNH THIẾT BỊ</p>
-                          <WarrantyQrCode
-                            payload={completedReceipt.lookup_qr_token}
-                            size={140}
-                            ariaLabel="Mã QR bảo hành thiết bị"
-                          />
-                          <div className="receipt-preview__qr-code" style={{ fontSize: '11px', color: '#647a91', marginTop: '6px' }}>
-                            {completedReceipt.lookup_qr_token}
-                          </div>
-                          <small>Quét mã bằng camera hoặc máy đọc QR để tra cứu bảo hành</small>
-                        </div>
-                      )}
-                    </article>
+                    <ReceiptPreview
+                      receipt={completedReceipt}
+                      orderCode={draftOrder?.code}
+                      invoiceNumber={paidResult.invoice_number}
+                      paymentMethod={paidResult.payment_method || 'CASH'}
+                      paidAt={paidResult.paid_at || paidResult.captured_at}
+                      itemLookup={receiptItemLookup}
+                      showPrintButton={false}
+                      ariaLabel="Biên nhận bán hàng đã thanh toán"
+                    />
                   )}
                 </>
               )}
@@ -634,19 +882,39 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
             <footer className="pos-checkout-dialog__footer">
               {checkoutStep === 'device_selection' && (
                 <>
-                  <button type="button" className="pos-checkout-btn-secondary" onClick={closeCheckout}>
+                  <button
+                    type="button"
+                    className="pos-checkout-btn-secondary"
+                    onClick={closeCheckout}
+                    disabled={anySlotBusy}
+                  >
                     Hủy bỏ
                   </button>
-                  <button type="button" className="pos-checkout-btn-primary" onClick={handleReserveOrder}>
-                    Xác nhận giữ hàng (Reserve)
+                  <button
+                    type="button"
+                    className="pos-checkout-btn-primary"
+                    onClick={handleReserveOrder}
+                    disabled={!serialProgress.complete || anySlotBusy}
+                    title={
+                      serialProgress.complete
+                        ? 'Khóa giữ thiết bị trong 10 phút'
+                        : `Cần gán đủ ${serialProgress.total} thiết bị trước khi giữ hàng`
+                    }
+                  >
+                    Xác nhận giữ hàng ({serialProgress.assigned}/{serialProgress.total})
                   </button>
                 </>
               )}
 
               {checkoutStep === 'payment' && (
                 <>
-                  <button type="button" className="pos-checkout-btn-secondary" onClick={() => setCheckoutStep('device_selection')}>
-                    Quay lại
+                  <button
+                    type="button"
+                    className="pos-checkout-btn-secondary"
+                    onClick={closeCheckout}
+                    title="Đơn hàng đang được giữ trong 10 phút; đóng cửa sổ để giữ nguyên giỏ hoặc tạo giao dịch khác"
+                  >
+                    Đóng (giữ trạng thái đơn)
                   </button>
                   <button
                     type="button"
@@ -654,26 +922,31 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
                     onClick={handleCompleteCashPayment}
                     disabled={!isCashAmountValid || !cashierConfirmed}
                   >
-                    Xác nhận thu đủ tiền & Hoàn tất bán
+                    Xác nhận thu tiền &amp; Hoàn tất
                   </button>
                 </>
               )}
 
               {checkoutStep === 'paying' && (
                 <button type="button" className="pos-checkout-btn-primary" disabled>
-                  Đang xử lý giao dịch...
+                  Đang ghi nhận thanh toán…
                 </button>
               )}
 
               {checkoutStep === 'completed' && (
                 <>
                   {completedReceipt && (
-                    <button type="button" className="pos-checkout-btn-secondary" onClick={handlePrintReceipt}>
-                      In hóa đơn (80mm)
+                    <button
+                      type="button"
+                      className="pos-checkout-btn-secondary"
+                      onClick={() => window.print()}
+                    >
+                      <PrinterIcon size={15} />
+                      <span>In hóa đơn (80mm)</span>
                     </button>
                   )}
                   <button type="button" className="pos-checkout-btn-primary" onClick={closeCheckout}>
-                    Đơn hàng mới
+                    Tạo đơn hàng mới
                   </button>
                 </>
               )}
@@ -687,8 +960,6 @@ export default function PosPage({ accessToken = null, storeId = null, warehouseI
           </div>
         </div>
       )}
-      {data && <StatusCard title={data.module} status={data.status} note={data.note} />}
-      {error && <p className="error">{error}</p>}
     </section>
   )
 }

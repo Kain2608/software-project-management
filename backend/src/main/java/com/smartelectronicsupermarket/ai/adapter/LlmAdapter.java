@@ -8,7 +8,7 @@ public interface LlmAdapter {
     String getProviderName();
 
     /** Returns SKU + reason only. Price, stock and identifiers are resolved from the database. */
-    List<CrossSellCandidate> generateCrossSell(List<String> skuIds, String storeId);
+    CallResult generateCrossSell(List<String> skuIds, String storeId);
 
     /**
      * True when the adapter must be told what the warehouse can actually sell. A real model does not know the
