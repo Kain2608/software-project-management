@@ -145,7 +145,7 @@ $null = Invoke-PsqlFile -FilePath (Join-Path $repoRoot 'database\schema.sql') -D
 $null = Invoke-PsqlFile -FilePath (Join-Path $repoRoot 'database\seed.sql') -Description 'Seed Data'
 $null = Invoke-PsqlFile -FilePath (Join-Path $repoRoot 'database\runtime-roles.sql') -Description 'Runtime Roles'
 
-Write-Host "=== 4. ÁP DỤNG CÁC BẢN MIGRATION TỪ V001 ĐẾN V008 ==="
+Write-Host "=== 4. ÁP DỤNG CÁC BẢN MIGRATION TỪ V001 ĐẾN V009 ==="
 $migrationFiles = Get-ChildItem -Path (Join-Path $repoRoot 'database\migrations') -Filter "V*.sql" | Sort-Object Name
 foreach ($mig in $migrationFiles) {
     Write-Host "Applying $($mig.Name)..."

@@ -1,0 +1,52 @@
+{
+  "task": "BUG-D73-01 / S4-03 - V009 sasms.ai_recommendation_events (POS SHOWN/ACCEPTED telemetry)",
+  "postgresql": {
+    "server_version_num": 160015,
+    "version": "PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2)"
+  },
+  "environment": "Isolated throwaway Docker container postgres:16 (local); synthetic fixtures only, all rolled back or removed",
+  "validate_sprint4": {
+    "status": "passed",
+    "schema": {
+      "version": 9,
+      "tables": 42
+    },
+    "s4_query_acl_assertions": 33,
+    "v009_assertions": 13,
+    "v009_assertion_labels": [
+      "V009 event table is visible to the dashboard existence check",
+      "V009 store/date index is valid and ready",
+      "event table stores no customer column",
+      "runtime role inserts telemetry with the backend column list",
+      "dashboard acceptance query counts only this store (4 SHOWN, 1 ACCEPTED = 25%)",
+      "rows outside the half-open range are not counted",
+      "event_type outside SHOWN/ACCEPTED rejected (SQLSTATE 23514)",
+      "source outside LLM/CACHE/RULE rejected (SQLSTATE 23514)",
+      "warehouse of another store rejected by composite FK (SQLSTATE 23503)",
+      "unknown product rejected (SQLSTATE 23503)",
+      "runtime role cannot choose id or created_at (SQLSTATE 42501)",
+      "runtime role cannot update telemetry (append-only) (SQLSTATE 42501)",
+      "runtime role cannot delete telemetry (append-only) (SQLSTATE 42501)"
+    ],
+    "fixtures_cleaned": true,
+    "started_at_utc": "2026-12-02T05:39:31.048542+00:00",
+    "finished_at_utc": "2026-12-02T05:41:09.546922+00:00",
+    "note": "Run with reduced benchmark parameters (--clients 4 --samples 5) only to exercise the V007->V009 path; these SQL timings are not the official S4-07/D79 figures."
+  },
+  "validate_sprint4_restore": {
+    "status": "passed",
+    "source_shape": {
+      "tables": 42,
+      "migrations": 9,
+      "version": 9
+    },
+    "checks": 34,
+    "client": "PostgreSQL 16 psql/pg_dump/pg_restore inside the container",
+    "all_passed": true
+  },
+  "schema_artifacts": "database/sprint4/{schema.dbml,erd.mmd,data-dictionary.md} regenerated from this database (42 tables); generate_db_artifacts.py --check passed",
+  "not_verified": [
+    "GitHub Actions sprint4.yml run on the pushed branch",
+    "Browser POS -> /api/v1/ai/events -> dashboard end-to-end (QA TC-AI-018 retest)"
+  ]
+}

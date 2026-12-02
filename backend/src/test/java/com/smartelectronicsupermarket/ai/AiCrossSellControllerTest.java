@@ -253,43 +253,10 @@ class AiCrossSellControllerTest {
                 .andExpect(jsonPath("$.provider_tested", is("GEMINI")))
                 .andExpect(jsonPath("$.candidates[0].sku", is("ACC-GEN-ESSENTIAL")))
                 .andExpect(jsonPath("$.candidates[0].list_price").doesNotExist())
-                .andExpect(jsonPath("$.call_log.provider", is("MOCK")))
-                .andExpect(jsonPath("$.call_log.modelVersion", is("mock-gemini-v1")))
-                .andExpect(jsonPath("$.call_log.promptTokens", is(0)));
+                .andExpect(jsonPath("$.call_log.modelVersion", is("mock-gemini-2.5-flash")));
     }
 
-    @Test
-    void recordEventAcceptsShownAndAcceptedEvents() throws Exception {
-        String shownJson = """
-                {
-                    "event_type": "SHOWN",
-                    "sku_ids": ["ACC-GEN-ESSENTIAL"],
-                    "store_id": "%s",
-                    "warehouse_id": "%s",
-                    "source": "AI"
-                }
-                """.formatted(STORE, WAREHOUSE);
-
-        mockMvc.perform(post("/api/v1/ai/events").with(actor(ACTOR))
-                        .contentType(MediaType.APPLICATION_JSON).content(shownJson))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("UNTRACKED")));
-
-        String acceptedJson = """
-                {
-                    "event_type": "ACCEPTED",
-                    "sku_id": "ACC-GEN-ESSENTIAL",
-                    "store_id": "%s",
-                    "warehouse_id": "%s",
-                    "source": "AI"
-                }
-                """.formatted(STORE, WAREHOUSE);
-
-        mockMvc.perform(post("/api/v1/ai/events").with(actor(ACTOR))
-                        .contentType(MediaType.APPLICATION_JSON).content(acceptedJson))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status", is("UNTRACKED")));
-    }
+    // Persistence of SHOWN / ACCEPTED events is covered in AiEventRecordingTest (BUG-D73-01).
 
     @Test
     void recordEventRejectsInvalidEventType() throws Exception {

@@ -1,5 +1,16 @@
-%% Generated from PostgreSQL catalogs; full 41-table physical model.
+%% Generated from PostgreSQL catalogs; full 42-table physical model.
 erDiagram
+  ai_recommendation_events {
+    uuid id PK
+    uuid store_id FK
+    uuid warehouse_id FK
+    uuid product_id FK
+    uuid actor_id FK
+  }
+  users ||--o{ ai_recommendation_events : "actor_id"
+  products ||--o{ ai_recommendation_events : "product_id"
+  stores ||--o{ ai_recommendation_events : "store_id"
+  warehouses ||--o{ ai_recommendation_events : "warehouse_id,store_id"
   ai_recommendations {
     uuid id PK
     uuid source_product_id FK

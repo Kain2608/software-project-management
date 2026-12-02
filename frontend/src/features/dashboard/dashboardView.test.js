@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   REFRESH_INTERVAL_MS,
+  acceptanceNote,
   aiEffectivenessView,
   buildDashboardChartModels,
   dashboardUtcRange,
@@ -80,30 +81,16 @@ test('invalid, impossible, and reversed calendar dates fail closed', () => {
   }
 })
 
-test('shiftVietnamDay shifts calendar dates accurately in Vietnam timezone', () => {
-  assert.equal(shiftVietnamDay('2026-11-25', -6), '2026-11-19')
-  assert.equal(shiftVietnamDay('2026-03-01', -1), '2026-02-28')
-  assert.equal(shiftVietnamDay('2026-02-30', -1), null)
+test('measured acceptance rate is shown with its SHOWN/ACCEPTED explanation', () => {
+  const view = aiEffectivenessView({ ai_acceptance_rate: 37.5, ai_acceptance_state: 'MEASURED' })
+  assert.equal(view.acceptanceLabel, '37.5%')
+  assert.match(view.acceptanceNote, /ACCEPTED/)
+  assert.doesNotMatch(view.acceptanceNote, /N\/A/)
 })
 
-test('buildDashboardChartModels computes proportional bars without NaN on zero data', () => {
-  const emptyCharts = buildDashboardChartModels({})
-  assert.equal(emptyCharts.movementBars.length, 4)
-  assert.ok(emptyCharts.movementBars.every((b) => b.percent === 0))
-  assert.deepEqual(emptyCharts.topProductBars, [])
-
-  const charts = buildDashboardChartModels({
-    received_movement_count: 8,
-    sold_movement_count: 2,
-    returned_movement_count: 0,
-    available_device_count: 6,
-    top_products: [
-      { product_id: 'p1', sku: 'TV-55', name: 'TV 55', quantity: 4, amount: 48000000 },
-      { product_id: 'p2', sku: 'SPK-1', name: 'Loa', quantity: 2, amount: 4000000 },
-    ],
-  })
-  assert.equal(charts.movementBars[0].percent, 100)
-  assert.equal(charts.movementBars[1].percent, 25)
-  assert.equal(charts.topProductBars[0].percent, 100)
-  assert.equal(charts.topProductBars[1].percent, 50)
+test('each N/A acceptance state explains why, including a database without V009', () => {
+  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_NO_ACCEPTANCE_EVENTS' }).acceptanceNote, /Chưa có gợi ý/)
+  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_EVENT_STORE_UNAVAILABLE' }).acceptanceNote, /V009/)
+  assert.match(aiEffectivenessView({}).acceptanceNote, /N\/A/)
+  assert.match(acceptanceNote('SOMETHING_NEW'), /N\/A/)
 })

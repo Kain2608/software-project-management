@@ -10,17 +10,28 @@ public interface LlmAdapter {
     /** Returns SKU + reason only. Price, stock and identifiers are resolved from the database. */
     CallResult generateCrossSell(List<String> skuIds, String storeId);
 
-    String modelVersion();
-
-    default boolean isExternalProvider() {
+    /**
+     * True when the adapter must be told what the warehouse can actually sell. A real model does not know the
+     * store's catalog, so without this list it would invent SKUs that the database check then drops.
+     */
+    default boolean usesCatalog() {
         return false;
     }
 
-    record CallResult(List<CrossSellCandidate> candidates, LlmCallLog callLog) {
-        public CallResult {
-            candidates = List.copyOf(candidates);
-        }
+    /**
+     * Catalog-aware variant: {@code cart} describes the cart lines, {@code options} the active, in-stock products of
+     * the warehouse that are not in the cart. A suggestion outside {@code options} must not be returned.
+     * Simulated adapters ignore the catalog.
+     */
+    default List<CrossSellCandidate> generateCrossSell(
+            List<CatalogItem> cart, List<CatalogItem> options, String storeId) {
+        return generateCrossSell(cart.stream().map(CatalogItem::sku).toList(), storeId);
     }
+
+    LlmCallLog getLastCallLog();
+
+    /** Product facts sent to a model: SKU, display name and category only (no price, stock, customer data). */
+    record CatalogItem(String sku, String name, String category) {}
 
     record LlmCallLog(
             String provider,

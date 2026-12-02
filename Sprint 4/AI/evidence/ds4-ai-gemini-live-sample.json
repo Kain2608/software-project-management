@@ -1,0 +1,222 @@
+{
+  "task": "S4-03 live Gemini cross-sell (GPT stays simulated)",
+  "generated_at": "2026-12-02T09:08:52.914109+00:00",
+  "environment": "LOCAL machine: backend + PostgreSQL 16.15 container + local test IdP; NOT Staging",
+  "provider": "GEMINI (SASMS_AI_PROVIDER=GEMINI)",
+  "model": "gemini-3.5-flash-lite",
+  "api_tier": "Gemini API free tier (Google may use free-tier content to improve its products)",
+  "data_sent_to_model": "cart and in-stock option SKU, product name, category only; no price, stock count, customer or user data",
+  "catalog": "6 in-stock options in the demo warehouse, incl. 2 deliberate distractors (ACC-CASE-PHONE, ACC-MOUSE-WL)",
+  "method": "20 sequential POST /api/v1/ai/cross-sell over HTTP with a cashier JWT; cart x limit varied to avoid the cache; latency measured at the client and includes DB reads",
+  "results": {
+    "n": 20,
+    "p50_ms": 784,
+    "p95_ms": 1056,
+    "max_ms": 1147,
+    "sources": {
+      "AI": 14,
+      "CACHE": 1,
+      "RULE_FALLBACK": 5
+    }
+  },
+  "observations": [
+    "TV carts: Gemini chose only TV accessories (HDMI 2.1 cable, VESA mount, soundbar); never the phone case or mouse",
+    "A product already in the cart was never suggested again (soundbar in cart -> not suggested)",
+    "Phone-case cart: Gemini returned no suggestion (nothing relevant in stock); service fell back to rules, which also found none",
+    "No call exceeded the 2,500 ms limit; no HTTP 429 during the run"
+  ],
+  "rows": [
+    {
+      "ms": 811,
+      "source": "AI",
+      "cart": "DEMO-TV-55",
+      "limit": 1,
+      "suggestions": [
+        "ACC-CBL-HDMI21"
+      ]
+    },
+    {
+      "ms": 964,
+      "source": "AI",
+      "cart": "DEMO-TV-55",
+      "limit": 2,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA"
+      ]
+    },
+    {
+      "ms": 1056,
+      "source": "AI",
+      "cart": "DEMO-TV-55",
+      "limit": 3,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA",
+        "ACC-SPK-BAR"
+      ]
+    },
+    {
+      "ms": 7,
+      "source": "CACHE",
+      "cart": "DEMO-TV-55",
+      "limit": 4,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA",
+        "ACC-SPK-BAR"
+      ]
+    },
+    {
+      "ms": 784,
+      "source": "AI",
+      "cart": "DEMO-TV-55",
+      "limit": 5,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA",
+        "ACC-SPK-BAR"
+      ]
+    },
+    {
+      "ms": 1147,
+      "source": "AI",
+      "cart": "DEMO-TV-55+DEMO-HDMI",
+      "limit": 1,
+      "suggestions": [
+        "ACC-CBL-HDMI21"
+      ]
+    },
+    {
+      "ms": 753,
+      "source": "AI",
+      "cart": "DEMO-TV-55+DEMO-HDMI",
+      "limit": 2,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA"
+      ]
+    },
+    {
+      "ms": 847,
+      "source": "AI",
+      "cart": "DEMO-TV-55+DEMO-HDMI",
+      "limit": 3,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA",
+        "ACC-SPK-BAR"
+      ]
+    },
+    {
+      "ms": 759,
+      "source": "AI",
+      "cart": "DEMO-TV-55+DEMO-HDMI",
+      "limit": 4,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA",
+        "ACC-SPK-BAR"
+      ]
+    },
+    {
+      "ms": 808,
+      "source": "AI",
+      "cart": "DEMO-TV-55+DEMO-HDMI",
+      "limit": 5,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA",
+        "ACC-SPK-BAR"
+      ]
+    },
+    {
+      "ms": 730,
+      "source": "AI",
+      "cart": "DEMO-TV-55+ACC-SPK-BAR",
+      "limit": 1,
+      "suggestions": [
+        "ACC-CBL-HDMI21"
+      ]
+    },
+    {
+      "ms": 881,
+      "source": "AI",
+      "cart": "DEMO-TV-55+ACC-SPK-BAR",
+      "limit": 2,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA"
+      ]
+    },
+    {
+      "ms": 831,
+      "source": "AI",
+      "cart": "DEMO-TV-55+ACC-SPK-BAR",
+      "limit": 3,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA"
+      ]
+    },
+    {
+      "ms": 852,
+      "source": "AI",
+      "cart": "DEMO-TV-55+ACC-SPK-BAR",
+      "limit": 4,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA"
+      ]
+    },
+    {
+      "ms": 803,
+      "source": "AI",
+      "cart": "DEMO-TV-55+ACC-SPK-BAR",
+      "limit": 5,
+      "suggestions": [
+        "ACC-CBL-HDMI21",
+        "ACC-MNT-VESA"
+      ]
+    },
+    {
+      "ms": 680,
+      "source": "RULE_FALLBACK",
+      "cart": "ACC-CASE-PHONE",
+      "limit": 1,
+      "suggestions": []
+    },
+    {
+      "ms": 144,
+      "source": "RULE_FALLBACK",
+      "cart": "ACC-CASE-PHONE",
+      "limit": 2,
+      "suggestions": []
+    },
+    {
+      "ms": 531,
+      "source": "RULE_FALLBACK",
+      "cart": "ACC-CASE-PHONE",
+      "limit": 3,
+      "suggestions": []
+    },
+    {
+      "ms": 561,
+      "source": "RULE_FALLBACK",
+      "cart": "ACC-CASE-PHONE",
+      "limit": 4,
+      "suggestions": []
+    },
+    {
+      "ms": 121,
+      "source": "RULE_FALLBACK",
+      "cart": "ACC-CASE-PHONE",
+      "limit": 5,
+      "suggestions": []
+    }
+  ],
+  "not_official": [
+    "Small sequential sample (n=20) on the free tier from one machine: indicative only, not an S4-07/D79 performance figure",
+    "Not measured under concurrency, on Staging, or with a production-size catalog (the prompt carries at most 50 options)"
+  ]
+}

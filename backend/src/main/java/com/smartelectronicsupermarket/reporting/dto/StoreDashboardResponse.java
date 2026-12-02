@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.smartelectronicsupermarket.reporting.data.AiAcceptanceRecord;
 import com.smartelectronicsupermarket.reporting.data.AiEffectivenessRecord;
 import com.smartelectronicsupermarket.reporting.data.RefundMetrics;
 import com.smartelectronicsupermarket.reporting.data.InteractionMetrics;
@@ -64,28 +65,28 @@ public record StoreDashboardResponse(@JsonProperty("store_id") UUID storeId,Inst
                         "MOCK",r.mockItemCount()));
     }
 
-    public static StoreDashboardResponse from(UUID store,Instant from,Instant to,StoreSummaryRecord s,
-            List<ProductSalesRecord> p,AiEffectivenessRecord ai){
-        return from(store,from,to,s,p,ai,null,null);
+    /** Percent of SHOWN suggestions that were ACCEPTED; null (N/A) when nothing was shown, never a division by zero. */
+    public static BigDecimal acceptanceRate(AiAcceptanceRecord a){
+        AiAcceptanceRecord r=a==null?AiAcceptanceRecord.EMPTY:a;
+        return r.shownCount()>0
+                ?BigDecimal.valueOf(r.acceptedCount()).multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(r.shownCount()),2,RoundingMode.HALF_UP)
+                :null;
+    }
+
+    /** MEASURED, N/A_NO_ACCEPTANCE_EVENTS (nothing shown in range) or N/A_EVENT_STORE_UNAVAILABLE (V009 missing). */
+    public static String acceptanceState(AiAcceptanceRecord a){
+        if(a==null) return "N/A_EVENT_STORE_UNAVAILABLE";
+        return acceptanceRate(a)==null?"N/A_NO_ACCEPTANCE_EVENTS":"MEASURED";
     }
 
     public static StoreDashboardResponse from(UUID store,Instant from,Instant to,StoreSummaryRecord s,
-            List<ProductSalesRecord> p,AiEffectivenessRecord ai, RefundMetrics refund, List<InteractionMetrics> events) {
-        Refunds refunds = refund == null ? new Refunds("UNAVAILABLE",null,null,null,null) :
-                new Refunds("AVAILABLE",refund.confirmedAmount(),s.grossPaidRevenue().subtract(refund.confirmedAmount()),
-                        refund.refundCount(),refund.exchangeCount());
-        Interactions interactions = events == null ? new Interactions("UNAVAILABLE",null,null,Map.of()) :
-                new Interactions("AVAILABLE", events.stream().mapToLong(InteractionMetrics::shown).sum(),
-                        events.stream().mapToLong(InteractionMetrics::accepted).sum(),
-                        events.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(InteractionMetrics::source,
-                                row -> new SourceCount(row.shown(),row.accepted()))));
-        BigDecimal rate = interactions.shown() == null || interactions.shown() == 0 ? null :
-                BigDecimal.valueOf(interactions.accepted()).multiply(BigDecimal.valueOf(100))
-                        .divide(BigDecimal.valueOf(interactions.shown()),2,RoundingMode.HALF_UP);
+            List<ProductSalesRecord> p,AiEffectivenessRecord ai,AiAcceptanceRecord acceptance){
+        BigDecimal rate=acceptanceRate(acceptance);
         return new StoreDashboardResponse(store,from,to,Instant.now(),s.grossPaidRevenue(),s.paidOrderCount(),
                 s.availableDeviceCount(),s.receivedMovementCount(),s.soldMovementCount(),s.returnedMovementCount(),
-                rate,rate == null ? "N/A_NO_ACCEPTANCE_EVENTS" : "AVAILABLE",
+                rate,acceptanceState(acceptance),
                 p.stream().map(x->new Product(x.productId(),x.sku(),x.name(),x.quantity(),x.amount())).toList(),
-                effectiveness(ai,s.grossPaidRevenue()),refunds,interactions);
+                effectiveness(ai,s.grossPaidRevenue()));
     }
 }

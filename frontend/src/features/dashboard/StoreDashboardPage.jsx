@@ -454,6 +454,13 @@ export default function StoreDashboardPage({ accessToken, storeId }) {
               )}
             </article>
           </div>
+          <ul className="dashboard-sources">
+            {ai.sources.map((s) => <li key={s.key}><span>{s.label}</span><strong>{s.count}</strong></li>)}
+          </ul>
+          <p className="dashboard-note">
+            Doanh thu có gợi ý AI là ước lượng quy gán, không chứng minh khách hàng đã chấp nhận gợi ý.
+            {' '}{ai.acceptanceNote}
+          </p>
 
           <section className="dashboard-panel dashboard-ai-section" aria-labelledby="dashboard-ai-title">
             <div className="dashboard-panel__head">

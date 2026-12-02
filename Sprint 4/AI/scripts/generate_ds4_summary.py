@@ -25,6 +25,9 @@ S4_CLASSES = (
     "ai.service.AiCrossSellServiceResilienceTest",
     "ai.AiCrossSellControllerTest",
     "ai.AiSprint2EvidenceTest",
+    "ai.AiEventRecordingTest",
+    "ai.adapter.GeminiAdapterTest",
+    "ai.service.AiCrossSellCatalogProviderTest",
 )
 
 
@@ -55,6 +58,8 @@ def main():
         recon = json.load(fh)
     with open(os.path.join(EVIDENCE, "ds4-ai-crosssell-latency-benchmark.json"), encoding="utf-8") as fh:
         bench = json.load(fh)
+    with open(os.path.join(EVIDENCE, "ds4-ai-event-store-validation.json"), encoding="utf-8") as fh:
+        event_store = json.load(fh)
     summary = {
         "task": "S4-03 TSK-04-02 BI Analytics Dashboard (revenue, stock, AI effectiveness)",
         "deliverable": "DS4 Phan mem tang truong Sprint 4 (AI / BI)",
@@ -75,10 +80,12 @@ def main():
             "llm_calls_executed": bench["llm_calls_executed"],
             "distinct_cache_keys": bench["distinct_cache_keys"],
         },
+        "ai_event_store_v009": event_store["validate_sprint4"],
         "not_verified": [
-            "PostgreSQL 16 (reconciliation ran on PostgreSQL 18.7; the project CI uses 16)",
+            "validate_ai_sprint34.py in CI (DS4 reconciliation ran manually on PostgreSQL 16.15)",
+            "QA retest of BUG-D73-01 / TC-AI-018 in a browser against Staging with V009",
             "Dashboard screenshot / browser rendering against a live backend",
-            "Real OpenAI/Gemini provider calls",
+            "Real OpenAI calls (OpenAI stays simulated); live Gemini measured only as a local sequential sample (n=20, free tier)",
             "Production deployment and PO sign-off",
         ],
     }

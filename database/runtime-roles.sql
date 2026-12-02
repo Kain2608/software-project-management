@@ -24,6 +24,16 @@ GRANT INSERT, UPDATE, DELETE ON sasms.sales_order_items, sasms.order_devices, sa
 -- S4-03: the AI engine audits what it recommended (D55 section 8.1). Insert only; rows are never edited by the app.
 GRANT INSERT (source_product_id, recommended_product_id, source, score, model_version, expires_at)
     ON sasms.ai_recommendations TO sasms_app;
+-- V009 / BUG-D73-01: POS telemetry is append-only. V009 grants this itself when the role already exists;
+-- this covers roles created after V009. A baseline without V009 is left unchanged.
+DO $$
+BEGIN
+    IF to_regclass('sasms.ai_recommendation_events') IS NOT NULL THEN
+        GRANT SELECT ON sasms.ai_recommendation_events TO sasms_app;
+        GRANT INSERT (event_type, store_id, warehouse_id, product_id, source, actor_id)
+            ON sasms.ai_recommendation_events TO sasms_app;
+    END IF;
+END $$;
 GRANT EXECUTE ON FUNCTION sasms.receive_device(uuid,text,text,uuid),
     sasms.reserve_order(uuid,uuid), sasms.complete_sale(uuid,uuid), sasms.cancel_order(uuid,uuid) TO sasms_app;
 GRANT SELECT ON sasms.brands, sasms.categories, sasms.products, sasms.product_images,
