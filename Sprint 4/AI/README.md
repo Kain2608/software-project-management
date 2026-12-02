@@ -35,4 +35,4 @@
 
 ## Điều cần biết
 
-Từ 02/12/2026 POS ghi sự kiện hiển thị/chấp nhận gợi ý (V009), nên dashboard tính **tỷ lệ chấp nhận thật = ACCEPTED / SHOWN**. Chỉ hiện `N/A` khi trong kỳ chưa có gợi ý nào được hiển thị hoặc CSDL chưa có V009. **Doanh thu có gợi ý AI** vẫn là ước lượng quy gán. V009 cần Kiên duyệt; đối soát DS4 đã đạt 44/44 trên PG 16.15, ảnh Dashboard vẫn còn mở. **Gợi ý bán kèm có thể dùng Gemini thật** (`SASMS_AI_PROVIDER=GEMINI` + `SASMS_AI_GEMINI_API_KEY`, xem DS4 mục 8a); mặc định và OpenAI vẫn là mô phỏng. Xem DS4 mục 4, 4a và 11.
+Từ 02/12/2026 POS ghi sự kiện hiển thị/chấp nhận gợi ý (V009), nên dashboard tính **tỷ lệ chấp nhận thật = ACCEPTED / SHOWN**. Chỉ hiện `N/A` khi trong kỳ chưa có gợi ý nào được hiển thị hoặc CSDL chưa có V009. **Doanh thu có gợi ý AI** vẫn là ước lượng quy gán. V009 cần Kiên duyệt; đối soát DS4 đã đạt 44/44 trên PG 16.15, ảnh Dashboard vẫn còn mở. **Gợi ý bán kèm dùng Gemini thật** (xem DS4 mục 8a): **mặc định dùng Gemini thật**, chỉ cần đặt `SASMS_AI_GEMINI_API_KEY`; thiếu key thì POS dùng gợi ý theo luật. OpenAI vẫn là mô phỏng (`SASMS_AI_PROVIDER=OPENAI`). Xem DS4 mục 4, 4a và 11.

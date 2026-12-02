@@ -83,7 +83,9 @@ public class AiCrossSellService {
                 thread.setDaemon(true);
                 return thread;
             });
-    private volatile String activeProvider = "OPENAI"; // OPENAI or GEMINI
+    /** OPENAI or GEMINI. Spring sets it from sasms.ai.provider (default GEMINI); "OPENAI" only applies to
+     *  instances built directly in tests without configureProvider. */
+    private volatile String activeProvider = "OPENAI";
 
     @Autowired
     public AiCrossSellService(
@@ -391,15 +393,24 @@ public class AiCrossSellService {
 
     /**
      * Provider used by POS cross-sell, from {@code sasms.ai.provider} (env {@code SASMS_AI_PROVIDER}).
-     * Default OPENAI keeps the previous behaviour; an unknown value stops startup instead of being ignored.
+     * Default GEMINI: only {@code SASMS_AI_GEMINI_API_KEY} has to be set. An unknown value stops startup.
      */
     @Autowired(required = false)
-    public void configureProvider(@Value("${sasms.ai.provider:OPENAI}") String provider) {
+    public void configureProvider(@Value("${sasms.ai.provider:GEMINI}") String provider) {
         String value = provider == null ? "" : provider.strip();
         if (!"GEMINI".equalsIgnoreCase(value) && !"OPENAI".equalsIgnoreCase(value)) {
             throw new IllegalStateException("sasms.ai.provider must be OPENAI or GEMINI");
         }
         setActiveProvider(value);
+        if (isGeminiWithoutKey()) {
+            log.warn("[AiCrossSellService] AI provider is GEMINI but SASMS_AI_GEMINI_API_KEY is not set: "
+                    + "POS cross-sell will use rule-based suggestions until the key is configured");
+        }
+    }
+
+    /** True when Gemini is the active provider but cannot call the API (no key configured). */
+    public boolean isGeminiWithoutKey() {
+        return "GEMINI".equals(activeProvider) && geminiAdapter != null && geminiAdapter.isUnconfigured();
     }
 
     public void setActiveProvider(String provider) {

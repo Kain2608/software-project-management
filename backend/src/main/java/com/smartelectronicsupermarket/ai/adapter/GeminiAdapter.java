@@ -113,6 +113,11 @@ public class GeminiAdapter implements LlmAdapter {
         return mode;
     }
 
+    /** True for the Spring bean when no API key is set: it never calls the network and returns nothing. */
+    public boolean isUnconfigured() {
+        return mode == Mode.UNCONFIGURED;
+    }
+
     @Override
     public String getProviderName() {
         return "GEMINI";

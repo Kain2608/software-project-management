@@ -1,9 +1,9 @@
 {
   "task": "S4-03 TSK-04-02 BI Analytics Dashboard (revenue, stock, AI effectiveness)",
   "deliverable": "DS4 Phan mem tang truong Sprint 4 (AI / BI)",
-  "generated_at": "2026-12-02T09:08:53.616773+00:00",
+  "generated_at": "2026-12-02T09:33:51.998617+00:00",
   "full_backend_suite": {
-    "PASS": 377,
+    "PASS": 379,
     "FAIL": 0,
     "SKIPPED": 18
   },
@@ -34,7 +34,7 @@
       "SKIPPED": 0
     },
     "ai.service.AiCrossSellCatalogProviderTest": {
-      "PASS": 4,
+      "PASS": 6,
       "FAIL": 0,
       "SKIPPED": 0
     },

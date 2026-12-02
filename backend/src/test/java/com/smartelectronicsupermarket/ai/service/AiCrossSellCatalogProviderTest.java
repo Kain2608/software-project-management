@@ -105,6 +105,30 @@ class AiCrossSellCatalogProviderTest {
         var result = service.getCrossSellRecommendations(ACTOR, request());
         assertEquals("RULE_FALLBACK", result.source());
         assertEquals("GEMINI", service.getActiveProvider());
+        assertTrue(service.isGeminiWithoutKey());
+    }
+
+    @Test
+    void defaultProviderIsGeminiSoOnlyTheKeyHasToBeSet() throws Exception {
+        var method = AiCrossSellService.class.getMethod("configureProvider", String.class);
+        var value = method.getParameters()[0].getAnnotation(org.springframework.beans.factory.annotation.Value.class);
+        assertEquals("${sasms.ai.provider:GEMINI}", value.value());
+        var properties = new java.util.Properties();
+        try (var in = getClass().getResourceAsStream("/application.properties")) {
+            properties.load(new java.io.InputStreamReader(in, java.nio.charset.StandardCharsets.UTF_8));
+        }
+        assertEquals("${SASMS_AI_PROVIDER:GEMINI}", properties.getProperty("sasms.ai.provider"));
+    }
+
+    @Test
+    void configuredGeminiWithKeyIsNotReportedAsMissingKey() {
+        var service = new AiCrossSellService(new OpenAiAdapter(),
+                new GeminiAdapter("k", "gemini-test-lite", "https://example.com"),
+                new AiRuleFallbackEngine(), new AiCacheManager(), permissions, dataAccess);
+        service.configureProvider("GEMINI");
+        assertFalse(service.isGeminiWithoutKey());
+        service.configureProvider("OPENAI");
+        assertFalse(service.isGeminiWithoutKey());
     }
 
     @Test

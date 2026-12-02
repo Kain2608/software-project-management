@@ -213,12 +213,12 @@ S4-03 sửa `AiCrossSellService` (ghi `ai_recommendations`, single-flight), nên
 
 ### 8a. Gemini thật cho gợi ý bán kèm (02/12/2026; GPT vẫn mô phỏng)
 
-**Quyết định:** OpenAI giữ adapter mô phỏng (API của OpenAI phải trả phí trước). Gemini gọi API thật qua gói miễn phí. Chọn bằng biến môi trường; **mặc định vẫn là `OPENAI` (mô phỏng)**, nên hành vi cũ không đổi khi không cấu hình.
+**Quyết định:** OpenAI giữ adapter mô phỏng (API của OpenAI phải trả phí trước). Gemini gọi API thật qua gói miễn phí. **Mặc định là `GEMINI`**: máy nào chạy backend chỉ cần đặt `SASMS_AI_GEMINI_API_KEY` trong biến môi trường là có AI thật. Không có key (hoặc mất mạng) thì POS dùng gợi ý theo luật và backend ghi cảnh báo ngay khi khởi động; muốn demo bản mô phỏng thì đặt `SASMS_AI_PROVIDER=OPENAI`.
 
 | Biến môi trường | Ý nghĩa |
 | --- | --- |
-| `SASMS_AI_PROVIDER` | `OPENAI` (mặc định, mô phỏng) hoặc `GEMINI`; giá trị khác làm backend dừng khi khởi động |
-| `SASMS_AI_GEMINI_API_KEY` | Key Gemini API; **chỉ đặt trong biến môi trường**, không ghi vào code/tệp cấu hình |
+| `SASMS_AI_PROVIDER` | Không cần đặt. `GEMINI` (mặc định, gọi thật) hoặc `OPENAI` (mô phỏng, không cần mạng); giá trị khác làm backend dừng khi khởi động |
+| `SASMS_AI_GEMINI_API_KEY` | **Biến duy nhất cần đặt.** Key Gemini API; chỉ đặt trong biến môi trường hoặc kho bí mật, không ghi vào code/tệp cấu hình |
 | `SASMS_AI_GEMINI_MODEL` | Mặc định `gemini-3.5-flash-lite` |
 
 **Cách hoạt động:**
@@ -226,7 +226,7 @@ S4-03 sửa `AiCrossSellService` (ghi `ai_recommendations`, single-flight), nên
 - Trước khi gọi Gemini, backend lấy từ CSDL tối đa 50 sản phẩm **đang bán, còn hàng trong kho đó, không có trong giỏ** (`OPTIONS_SQL`), kèm tên và ngành hàng của sản phẩm trong giỏ (`CART_PRODUCTS_SQL`).
 - Gemini chỉ được chọn trong danh sách đó: `responseSchema` liệt kê đúng các SKU này (enum), adapter loại SKU ngoài danh sách, và bước kiểm giá/tồn kho cũ vẫn chạy sau cùng.
 - **Dữ liệu gửi đi chỉ có SKU, tên và ngành hàng**; không có giá, số tồn, khách hàng hay người dùng. Key chỉ nằm trong header `x-goog-api-key`, không ghi log.
-- Thiếu key, hết lượt (429), lỗi mạng, quá 2,5 s hoặc trả sai định dạng: POS nhận gợi ý theo luật như trước. `model_version` ghi tên model thật (`gemini-3.5-flash-lite`); khi thiếu key ghi `gemini-unconfigured`, không giả làm AI.
+- Thiếu key, hết lượt (429), lỗi mạng, quá 2,5 s hoặc trả sai định dạng: POS nhận gợi ý theo luật như trước. Thiếu key thì log khởi động có dòng `AI provider is GEMINI but SASMS_AI_GEMINI_API_KEY is not set`; có key thì log có `GeminiAdapter LIVE mode`. `model_version` ghi tên model thật (`gemini-3.5-flash-lite`); khi thiếu key ghi `gemini-unconfigured`, không giả làm AI.
 
 **Mẫu đo cục bộ** (`ds4-ai-gemini-live-sample.json`; 20 lần gọi tuần tự, máy cá nhân, gói miễn phí, **không phải số chính thức**):
 
@@ -308,9 +308,9 @@ Giỏ có Tivi: Gemini chỉ chọn phụ kiện Tivi (cáp HDMI 2.1, giá treo,
 | `StoreDashboardControllerTest` | 2/2 | |
 | `AiCrossSellServiceResilienceTest` / `AiCrossSellControllerTest` / `AiSprint2EvidenceTest` | 5 + 14 + 1 | Hồi quy bán kèm |
 | `GeminiAdapterTest` | 10/10 | Máy chủ giả trên loopback: key chỉ ở header; enum SKU = danh sách còn hàng; loại SKU bịa/trùng/lý do rỗng; 429 và JSON hỏng → ném lỗi để chuyển luật; thiếu key/không có lựa chọn → không gọi mạng; chặn HTTP ngoài loopback |
-| `AiCrossSellCatalogProviderTest` | 4/4 | Model thật nhận đúng danh sách còn hàng và vẫn qua bước kiểm giá; adapter mô phỏng không đọc danh mục; Gemini thiếu key → `RULE_FALLBACK`; `SASMS_AI_PROVIDER` chỉ nhận OPENAI/GEMINI |
+| `AiCrossSellCatalogProviderTest` | 6/6 | Model thật nhận đúng danh sách còn hàng và vẫn qua bước kiểm giá; adapter mô phỏng không đọc danh mục; Gemini thiếu key → `RULE_FALLBACK` và được báo là thiếu key; **mặc định là GEMINI** (cả `@Value` lẫn `application.properties`); `SASMS_AI_PROVIDER` chỉ nhận OPENAI/GEMINI |
 | Frontend (`npm test`) | 70/70 | Gồm `dashboardView.test.js` (ghi chú tỷ lệ chấp nhận theo trạng thái) và `aiPosService.test.js` (gửi SHOWN/ACCEPTED); `vite build` thành công |
-| **Toàn bộ backend** (02/12/2026) | **377 PASS · 0 FAIL · 18 SKIPPED** (395 test) | 18 là test tích hợp/bằng chứng cần biến môi trường |
+| **Toàn bộ backend** (02/12/2026) | **379 PASS · 0 FAIL · 18 SKIPPED** (397 test) | 18 là test tích hợp/bằng chứng cần biến môi trường |
 | **Đối soát PostgreSQL** | **44/44** | `ds4-ai-dashboard-reconciliation.json` (PG 16.15) |
 | **V009 trên PostgreSQL 16.15** | **13/13** + 33 hồi quy S4 + 34 khôi phục | `ds4-ai-event-store-validation.json` |
 
