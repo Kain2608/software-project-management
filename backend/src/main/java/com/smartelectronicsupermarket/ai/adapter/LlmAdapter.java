@@ -10,28 +10,35 @@ public interface LlmAdapter {
     /** Returns SKU + reason only. Price, stock and identifiers are resolved from the database. */
     CallResult generateCrossSell(List<String> skuIds, String storeId);
 
-    /**
-     * True when the adapter must be told what the warehouse can actually sell. A real model does not know the
-     * store's catalog, so without this list it would invent SKUs that the database check then drops.
-     */
+    String modelVersion();
+
+    /** True only for an adapter that calls a real model over the network (mode LIVE); mocks return false. */
+    default boolean isExternalProvider() {
+        return false;
+    }
+
+    /** A catalog-aware adapter receives the cart and the in-stock options instead of bare SKUs. */
     default boolean usesCatalog() {
         return false;
     }
 
-    /**
-     * Catalog-aware variant: {@code cart} describes the cart lines, {@code options} the active, in-stock products of
-     * the warehouse that are not in the cart. A suggestion outside {@code options} must not be returned.
-     * Simulated adapters ignore the catalog.
-     */
-    default List<CrossSellCandidate> generateCrossSell(
-            List<CatalogItem> cart, List<CatalogItem> options, String storeId) {
+    default CallResult generateCrossSell(List<CatalogItem> cart, List<CatalogItem> options, String storeId) {
         return generateCrossSell(cart.stream().map(CatalogItem::sku).toList(), storeId);
     }
 
-    LlmCallLog getLastCallLog();
+    /** Quota guard: false means "do not call now"; the service falls back to rules without counting a failure. */
+    default boolean tryAcquireCall() {
+        return true;
+    }
 
-    /** Product facts sent to a model: SKU, display name and category only (no price, stock, customer data). */
-    record CatalogItem(String sku, String name, String category) {}
+    record CatalogItem(String sku, String name, String category) {
+    }
+
+    record CallResult(List<CrossSellCandidate> candidates, LlmCallLog callLog) {
+        public CallResult {
+            candidates = List.copyOf(candidates);
+        }
+    }
 
     record LlmCallLog(
             String provider,

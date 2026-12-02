@@ -25,9 +25,8 @@ S4_CLASSES = (
     "ai.service.AiCrossSellServiceResilienceTest",
     "ai.AiCrossSellControllerTest",
     "ai.AiSprint2EvidenceTest",
-    "ai.AiEventRecordingTest",
-    "ai.adapter.GeminiAdapterTest",
-    "ai.service.AiCrossSellCatalogProviderTest",
+    "ai.adapter.GeminiLiveAdapterTest",
+    "ai.service.AiCrossSellLiveProviderTest",
 )
 
 
@@ -80,12 +79,16 @@ def main():
             "llm_calls_executed": bench["llm_calls_executed"],
             "distinct_cache_keys": bench["distinct_cache_keys"],
         },
-        "ai_event_store_v009": event_store["validate_sprint4"],
+        "ai_ledger_v010": event_store["validate_sprint4"],
+        "ai_ledger_http_local": event_store["http_end_to_end_local"],
+        "known_gaps": [event_store["known_gap"]],
         "not_verified": [
             "validate_ai_sprint34.py in CI (DS4 reconciliation ran manually on PostgreSQL 16.15)",
-            "QA retest of BUG-D73-01 / TC-AI-018 in a browser against Staging with V009",
+            "QA retest of BUG-D73-01 / TC-AI-018 in a browser against Staging with V010",
+            "GitHub Actions run of dev_vu",
             "Dashboard screenshot / browser rendering against a live backend",
-            "Real OpenAI calls (OpenAI stays simulated); live Gemini measured only as a local sequential sample (n=20, free tier)",
+            "OpenAI has no live adapter (mock only, local-demo); live Gemini measured only as a local sequential sample (n=20, free tier)",
+            "Revenue attribution (ai_effectiveness) is an estimate: ai_recommendations has no order/store/session link",
             "Production deployment and PO sign-off",
         ],
     }

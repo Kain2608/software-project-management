@@ -44,12 +44,12 @@ jobs:
           --psql /usr/lib/postgresql/16/bin/psql
           --benchmark --samples 30 --clients 50
           --evidence-dir /tmp/sasms-sprint4-evidence
-      - name: Check generated V009 schema artifacts
+      - name: Check generated V010 schema artifacts
         run: >-
           python scripts/generate_db_artifacts.py --dsn "dbname=sasms_s4_validation"
           --psql /usr/lib/postgresql/16/bin/psql
           --expected-tables 42 --output-dir database/sprint4 --schema-label "Sprint 4" --check
-      - name: Rehearse V009 logical backup and private restore
+      - name: Rehearse V010 logical backup and private restore
         run: >-
           python scripts/validate_sprint4_restore.py
           --source-dsn "dbname=sasms_s4_validation" --maintenance-dsn "dbname=postgres"

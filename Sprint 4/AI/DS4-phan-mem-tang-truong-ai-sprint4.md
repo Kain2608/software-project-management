@@ -11,9 +11,9 @@
 | Kỳ Sprint | Sprint 4 (08/11/2026 – 20/11/2026); DS4 hạn 18/11/2026; Review 20/11/2026 |
 | Tiêu chí minh chứng theo workbook | **Ảnh Dashboard; số liệu khớp dữ liệu nguồn; làm mới ≤ 1 phút** (mẫu: log deploy Production; PO ký Review) |
 | Trạng thái | **Code + đối soát số liệu trên PostgreSQL thật + kiểm thử tự động: ĐÃ CÓ.** **Ảnh Dashboard, log deploy Production, PR merge, chữ ký PO: CHƯA CÓ** (mục 10). |
-| Minh chứng chính | [`ds4-ai-dashboard-reconciliation.json`](evidence/ds4-ai-dashboard-reconciliation.json) · [`ds4-ai-crosssell-latency-benchmark.json`](evidence/ds4-ai-crosssell-latency-benchmark.json) · [`ds4-ai-crosssell-demo-scenarios.json`](evidence/ds4-ai-crosssell-demo-scenarios.json) · [`ds4-ai-crosssell-source.log`](evidence/ds4-ai-crosssell-source.log) · [`ds4-ai-engine-summary.json`](evidence/ds4-ai-engine-summary.json) · [`ds4-ai-event-store-validation.json`](evidence/ds4-ai-event-store-validation.json) (V009, PG 16) |
+| Minh chứng chính | [`ds4-ai-dashboard-reconciliation.json`](evidence/ds4-ai-dashboard-reconciliation.json) · [`ds4-ai-crosssell-latency-benchmark.json`](evidence/ds4-ai-crosssell-latency-benchmark.json) · [`ds4-ai-crosssell-demo-scenarios.json`](evidence/ds4-ai-crosssell-demo-scenarios.json) · [`ds4-ai-crosssell-source.log`](evidence/ds4-ai-crosssell-source.log) · [`ds4-ai-engine-summary.json`](evidence/ds4-ai-engine-summary.json) · [`ds4-ai-event-store-validation.json`](evidence/ds4-ai-event-store-validation.json) (V009 + V010, PG 16) |
 
-> **Điều cần biết ngay (cập nhật 02/12/2026 — sửa `BUG-D73-01`).** POS giờ **ghi nhận lượt hiển thị (`SHOWN`) và lượt chấp nhận (`ACCEPTED`)** gợi ý vào bảng mới `sasms.ai_recommendation_events` (migration **V009**). Dashboard tính **tỷ lệ chấp nhận thật = ACCEPTED / SHOWN** theo store và kỳ; chỉ hiển thị `N/A` khi trong kỳ chưa có gợi ý nào được hiển thị, hoặc khi CSDL chưa áp dụng V009 (dashboard vẫn chạy, không lỗi 500). **Doanh thu có gợi ý AI** vẫn là **ước lượng quy gán** (mục 4), là chỉ số riêng, không thay cho tỷ lệ chấp nhận. Mục 4a mô tả sự kiện; QA cần retest `TC-AI-018`.
+> **Điều cần biết ngay (cập nhật 02/12/2026, nhánh `dev_vu`, sau review PR #59).** Sự kiện POS giờ đi qua **sổ ghi gợi ý** (migration **V010**, schema `sasms_bi`): mỗi gợi ý được cấp một `recommendation_id`; `SHOWN`/`ACCEPTED` chỉ được ghi cho đúng mã đó, đúng thu ngân, cửa hàng và kho; `ACCEPTED` phải có `SHOWN` trước; mỗi mã chỉ ghi một lần mỗi loại (gửi lặp → `DUPLICATE`). Vì vậy **tỷ lệ chấp nhận = ACCEPTED / SHOWN không thể vượt 100 %**. Dashboard chỉ trả tỷ lệ khi trạng thái là `MEASURED`; các trạng thái khác (`N/A_NO_SHOWN_EVENTS`, `N/A_EVENT_STORE_UNAVAILABLE`, `N/A_INCONSISTENT_COUNTS`) luôn hiển thị `N/A`. **Doanh thu có gợi ý AI** vẫn là **ước lượng quy gán** (mục 4; `ai_recommendations` không gắn đơn/cửa hàng/phiên). Gợi ý bán kèm dùng **Gemini thật khi có `SASMS_AI_GEMINI_API_KEY`** (mục 8a). QA cần retest `TC-AI-018`.
 
 ---
 
@@ -23,9 +23,9 @@
 | --- | --- | :---: | --- |
 | Dashboard doanh thu | Workbook S4-03 | ✔ | Đã có từ trước (`/api/v1/reports/store-summary`); S4-03 **đối soát** với dữ liệu nguồn (mục 6) |
 | Dashboard kho | Workbook S4-03 | ✔ | Thiết bị sẵn bán theo store, đếm nhập/bán/trả trong kỳ |
-| Dashboard hiệu quả AI | D55 §8.2, FR-15, BR-10 | ✔ (chờ QA retest) | Doanh thu quy gán + phân bổ nguồn (LLM/CACHE/RULE) + tỷ trọng; **tỷ lệ chấp nhận từ sự kiện SHOWN/ACCEPTED** (V009, mục 4a) |
+| Dashboard hiệu quả AI | D55 §8.2, FR-15, BR-10 | ✔ (chờ QA retest) | Doanh thu quy gán (ước lượng) + phân bổ nguồn (LLM/CACHE/RULE) + tỷ trọng; **tỷ lệ chấp nhận từ sổ ghi gợi ý SHOWN/ACCEPTED** (V009 + V010, mục 4a) |
 | Biên: chia cho 0 → `N/A` | AC-15-3 | ✔ | `revenue_share_percent = null` khi doanh thu gộp = 0 (có test) |
-| Số liệu khớp dữ liệu nguồn | Workbook | ✔ (PG 16.15) | 44/44 phép đối soát trên PostgreSQL 16.15 (mục 6), gồm 4 phép kiểm tỷ lệ chấp nhận V009 và 5 phép kiểm danh sách sản phẩm gửi cho Gemini, đều dùng đúng SQL trong mã Java. V009 riêng: 13/13 (mục 4a) |
+| Số liệu khớp dữ liệu nguồn | Workbook | ✔ (PG 16.15) | 45/45 phép đối soát trên PostgreSQL 16.15 (mục 6), gồm 5 phép kiểm sổ ghi V010 (gọi đúng các hàm `sasms_bi` mà backend gọi) và 5 phép kiểm danh sách sản phẩm gửi cho Gemini. Sổ ghi riêng: 23/23 (mục 4a) |
 | Làm mới ≤ 1 phút | Workbook | ✔ | Tự gọi lại API mỗi 60 s + truy vấn trực tiếp, không cache (mục 7) |
 | Ảnh Dashboard | Workbook | ✘ | Chưa chụp (mục 10) |
 | AI < 3 s (p95) | DoD Sprint 4 | ✔ (mô phỏng) | p95 2.510 ms sau thay đổi engine (mục 8) |
@@ -88,21 +88,22 @@ Nếu có nhiều gợi ý khớp, lấy gợi ý **sớm nhất** → mỗi dò
 | `revenue_share_percent` | `attributed_revenue / gross_paid_revenue × 100` (2 chữ số); `null` (→ `N/A`) nếu doanh thu gộp = 0 |
 | `source_breakdown` | Số dòng theo nguồn gợi ý sớm nhất: `LLM`, `CACHE`, `RULE` |
 | `state` | `ATTRIBUTION_ESTIMATE` hoặc `NO_ATTRIBUTED_SALES` |
-| `ai_acceptance_rate` (cấp trên) | `ACCEPTED / SHOWN × 100` (2 chữ số) trong store và kỳ `created_at` ∈ [from, to); `null` (→ `N/A`) khi không có SHOWN hoặc chưa có V009 |
-| `ai_acceptance_state` (cấp trên) | `MEASURED` · `N/A_NO_ACCEPTANCE_EVENTS` (kỳ chưa có SHOWN) · `N/A_EVENT_STORE_UNAVAILABLE` (CSDL chưa áp dụng V009) |
+| `ai_acceptance_rate` (cấp trên) | `ACCEPTED / SHOWN × 100` (2 chữ số) trong store và kỳ `created_at` ∈ [from, to); `null` (→ `N/A`) khi trạng thái khác `MEASURED` |
+| `ai_acceptance_state` (cấp trên) | `MEASURED` · `N/A_NO_SHOWN_EVENTS` (kỳ chưa có SHOWN) · `N/A_EVENT_STORE_UNAVAILABLE` (chưa có V010 hoặc chưa bật flag) · `N/A_INCONSISTENT_COUNTS` (ACCEPTED > SHOWN, không hiển thị tỷ lệ) |
 
 **Doanh thu quy gán là ước lượng, không phải xác nhận.** Truy vấn này không dùng sự kiện POS; nó chỉ biết món đó được gợi ý trước khi đơn thanh toán và sau đó có trong đơn. Nhân viên có thể đã thêm món đó vì lý do khác. Việc nhân viên *nhìn thấy* / *bấm* gợi ý được đo riêng bằng tỷ lệ chấp nhận (mục 4a).
 
-### 4a. Sự kiện hiển thị / chấp nhận gợi ý (BUG-D73-01, V009)
+### 4a. Sổ ghi gợi ý: hiển thị / chấp nhận (BUG-D73-01, V009 + V010)
 
 | Thành phần | Nội dung |
 | --- | --- |
-| Gửi từ POS | `CrossSellWidget.jsx`: `SHOWN` (danh sách SKU đã xác minh vừa hiển thị) và `ACCEPTED` (thu ngân bấm **+ Thêm vào giỏ**, đúng 1 SKU). Lỗi gửi không chặn POS |
-| API | `POST /api/v1/ai/events`, body `{event_type, sku_ids hoặc sku_id, store_id, warehouse_id, source}`; `source` nhận `AI`/`CACHE`/`RULE_FALLBACK` (lưu thành `LLM`/`CACHE`/`RULE`); trả `{"status":"RECORDED","recorded":n}` |
-| Kiểm tra | Cùng cổng với gợi ý: `ai.use` tại store, kho thuộc store, SKU phải tồn tại; tối đa 10 SKU/sự kiện; SKU lặp được gộp. Sai dữ liệu → 400, thiếu quyền → 403, SKU lạ → 422 và **không ghi dòng nào**; lỗi CSDL **không bao giờ** trả `RECORDED` |
-| Lưu trữ | `sasms.ai_recommendation_events` (V009): một dòng / sản phẩm; FK store, (kho, store), sản phẩm, người dùng; `CHECK` loại và nguồn; **chỉ thêm**: `sasms_app` có `INSERT` 6 cột + `SELECT`, không `UPDATE`/`DELETE`; không lưu dữ liệu khách hàng |
-| Đọc | `ACCEPTANCE_SQL` đếm SHOWN/ACCEPTED theo store và `created_at` nửa mở (chỉ mục `ix_ai_events_s4_store_date`). Trước khi đọc kiểm `to_regclass(...)`: thiếu V009 → `N/A_EVENT_STORE_UNAVAILABLE`, dashboard vẫn trả 200 |
-| Kiểm chứng CSDL | PostgreSQL **16.15** (container cách ly): `validate_sprint4.py` qua V007→V009, 33 phép kiểm S4 + **13 phép kiểm V009** (quyền, CHECK, FK, append-only, đếm 4 SHOWN/1 ACCEPTED = 25 %); diễn tập sao lưu/khôi phục 34/34; tài liệu `database/sprint4/*` sinh lại 42 bảng. Xem [`ds4-ai-event-store-validation.json`](evidence/ds4-ai-event-store-validation.json) |
+| Cấp mã | Mỗi câu trả lời bán kèm gọi `sasms_bi.issue(actor, store, warehouse, products[], source)`: một `recommendation_id` cho mỗi sản phẩm gợi ý; trả về trong `recommendation_ids` của `/api/v1/ai/cross-sell` (cần `SASMS_FEATURES_AI_INTERACTIONS_ENABLED=true`). Hàm kiểm `ai.use` tại cửa hàng, kho thuộc cửa hàng, sản phẩm tồn tại, tối đa 20 sản phẩm |
+| Gửi từ POS | `aiPosService.js`: `SHOWN` khi gợi ý hiển thị, `ACCEPTED` khi thu ngân bấm **+ Thêm vào giỏ**, mỗi sự kiện mang `recommendation_id`. Lỗi gửi không chặn POS |
+| API | `POST /api/v1/ai/events` → `sasms_bi.record_event(...)`. Trả `RECORDED`, `DUPLICATE` (gửi lặp, không ghi thêm) hoặc `UNTRACKED` (không có `recommendation_id`, không lưu gì). Mã lạ hoặc của người/cửa hàng/kho khác → 404; `ACCEPTED` trước `SHOWN` hoặc mã quá 1 ngày → 409; thiếu `ai.use` → 403; sai dữ liệu → 400 |
+| Lưu trữ | `sasms.ai_recommendation_events` (V009) thêm `recommendation_id`, `issued_source` (V010); dòng `ISSUED`/`SHOWN`/`ACCEPTED`; **chỉ mục duy nhất (recommendation_id, event_type)** chống ghi trùng giữa các request. `sasms_app` **không còn quyền INSERT/SELECT trực tiếp**, chỉ được `EXECUTE` 3 hàm `SECURITY DEFINER`; không có cột khách hàng |
+| Đọc | `sasms_bi.interaction_metrics(actor, store, from, to)` (cần `reports.read`): đếm gợi ý **SHOWN** trong kỳ và trong số đó bao nhiêu đã **ACCEPTED**, theo nguồn (`AI`/`CACHE`/`RULE_FALLBACK`). Vì ACCEPTED chỉ đếm cho gợi ý đã SHOWN nên **ACCEPTED ≤ SHOWN** |
+| Trạng thái trên Dashboard | `MEASURED` (có tỷ lệ) · `N/A_NO_SHOWN_EVENTS` · `N/A_EVENT_STORE_UNAVAILABLE` (chưa có V010 hoặc chưa bật) · `N/A_INCONSISTENT_COUNTS` (phòng thủ: ACCEPTED > SHOWN thì không hiển thị tỷ lệ). Frontend chỉ hiện con số khi trạng thái là `MEASURED` và giá trị nằm trong 0–100 |
+| Kiểm chứng CSDL | PostgreSQL 16 (container cách ly): `validate_sprint4.py` qua V007→V010 với `--benchmark --clients 50 --samples 30` như CI, 33 phép kiểm S4 + **23 phép kiểm sổ ghi** (idempotent, ACCEPTED cần SHOWN, mã của người khác/kho khác, quyền, append-only, ACCEPTED ≤ SHOWN); diễn tập sao lưu/khôi phục 34/34; `database/sprint4/*` sinh lại (42 bảng). HTTP đầu-cuối cục bộ với Gemini thật: 409/RECORDED/DUPLICATE/404/403/UNTRACKED đúng, Dashboard `MEASURED` 50 %. Xem [`ds4-ai-event-store-validation.json`](evidence/ds4-ai-event-store-validation.json) |
 
 ---
 
@@ -128,7 +129,7 @@ Nếu có nhiều gợi ý khớp, lấy gợi ý **sớm nhất** → mỗi dò
 }
 ```
 
-Các giá trị `ai_effectiveness` ở ví dụ lấy từ fixture đối soát (mục 6); `ai_acceptance_rate` minh họa 4 SHOWN / 1 ACCEPTED như phép kiểm V009. Lỗi: 400 (khoảng thời gian sai), 401, 403 (thiếu `reports.read` tại store), 404 (khi flag tắt).
+Các giá trị `ai_effectiveness` ở ví dụ lấy từ fixture đối soát (mục 6); `ai_acceptance_rate` minh họa 4 SHOWN / 1 ACCEPTED như phép kiểm sổ ghi V010. Lỗi: 400 (khoảng thời gian sai), 401, 403 (thiếu `reports.read` tại store), 404 (khi flag tắt).
 
 **Cấu hình bắt buộc để dùng:** bật `sasms.features.store-dashboard-api.enabled=true` (mặc định đang `false`, giao diện sẽ báo *"Dashboard đang tắt chờ duyệt hợp đồng"*). Vai trò có `reports.read` theo seed hiện tại: **`STORE_MANAGER`**.
 
@@ -136,9 +137,9 @@ Các giá trị `ai_effectiveness` ở ví dụ lấy từ fixture đối soát 
 
 ## 6. Minh chứng 1 — Số liệu khớp dữ liệu nguồn (PostgreSQL thật)
 
-**Phương pháp.** Script `scripts/validate_ai_sprint34.py` trích **nguyên văn các câu SQL từ mã Java** (không sao chép tay, tránh lệch), dựng một fixture nhỏ có đáp án tính tay trong **một transaction rồi `ROLLBACK`** (kiểm tra sau chạy: 0 dòng còn sót), chạy các truy vấn dưới role `sasms_app`, so với giá trị kỳ vọng. Môi trường: **PostgreSQL 16.15** (container `postgres:16` tạm, cùng phiên bản chính với CI), schema dự án 42 bảng (`schema.sql` + `seed.sql` + V001–V009 + `runtime-roles.sql`), DB cô lập đã xoá sau khi chạy. Kết quả: **39/39 đạt** (`ds4-ai-dashboard-reconciliation.json`, chạy ngày 02/12/2026). Lần chạy trước (21/11/2026) là 35/35 trên PostgreSQL 18.7, khi đó chưa có V009.
+**Phương pháp.** Script `scripts/validate_ai_sprint34.py` trích **nguyên văn các câu SQL từ mã Java** (không sao chép tay, tránh lệch), dựng một fixture nhỏ có đáp án tính tay trong **một transaction rồi `ROLLBACK`** (kiểm tra sau chạy: 0 dòng còn sót), chạy các truy vấn dưới role `sasms_app`, so với giá trị kỳ vọng. Môi trường: **PostgreSQL 16.15** (container `postgres:16` tạm, cùng phiên bản chính với CI), schema dự án 42 bảng (`schema.sql` + `seed.sql` + V001–V010 + `realtime_stock_and_locking.sql` + `runtime-roles.sql`), DB cô lập đã xoá sau khi chạy. Kết quả: **45/45 đạt** (`ds4-ai-dashboard-reconciliation.json`, chạy ngày 02/12/2026 trên nhánh `dev_vu`). Lần chạy 21/11/2026 là 35/35 trên PostgreSQL 18.7, khi đó chưa có sổ ghi.
 
-Fixture: 2 store, 7 đơn (4 PAID trong kỳ của store A; 1 DRAFT; 1 PAID tháng sau; 1 PAID của store B), 8 gợi ý, tồn kho theo từng kho, 6 sự kiện POS V009 (store A: 4 SHOWN + 1 ACCEPTED; store B: 1 SHOWN).
+Fixture: 2 store, 7 đơn (4 PAID trong kỳ của store A; 1 DRAFT; 1 PAID tháng sau; 1 PAID của store B), 8 gợi ý, tồn kho theo từng kho, sự kiện sổ ghi V010 (store A: 4 gợi ý SHOWN, 1 ACCEPTED, kèm 1 SHOWN lặp và 1 ACCEPTED lặp; store B: 1 SHOWN).
 
 | Nhóm | Phép kiểm | Kỳ vọng = thực tế |
 | --- | --- | --- |
@@ -163,9 +164,9 @@ Fixture: 2 store, 7 đơn (4 PAID trong kỳ của store A; 1 DRAFT; 1 PAID thá
 | **Tóm tắt thông số (SQL S3-03)** | Đọc sản phẩm/ngành hàng/thông số | đúng; JSON tiếng Việt và dấu nháy nguyên vẹn |
 | **Ghi nhận AI** | `sasms_app` INSERT `ai_recommendations` | thành công |
 | | `sasms_app` UPDATE `ai_recommendations` | **bị từ chối** (`insufficient_privilege`) |
-| **Tỷ lệ chấp nhận (V009, BUG-D73-01)** | Ghi sự kiện bằng đúng `JdbcAiEventRecorder.INSERT_SQL` dưới `sasms_app`, đếm bằng đúng `ACCEPTANCE_SQL` (store A) | 4 SHOWN / 1 ACCEPTED → **25,00%** |
+| **Tỷ lệ chấp nhận (V010, BUG-D73-01)** | `sasms_bi.issue` → `record_event` dưới `sasms_app`, đếm bằng `sasms_bi.interaction_metrics` (store A); sự kiện lặp bị bỏ qua | 4 SHOWN / 1 ACCEPTED → **25,00%**; theo nguồn AI 1/2, CACHE 0/1, RULE_FALLBACK 0/1 |
 | | Cách ly store | Store B: 1 SHOWN / 0 ACCEPTED, không lẫn vào store A |
-| | Khoảng nửa mở | Kỳ không chứa sự kiện: 0 / 0 → Dashboard trả `N/A_NO_ACCEPTANCE_EVENTS`, không chia cho 0 |
+| | Khoảng nửa mở | Kỳ không chứa sự kiện: không có dòng → Dashboard trả `N/A_NO_SHOWN_EVENTS`, không chia cho 0 |
 
 **Script có bắt được lỗi thật:** khi tạm bỏ điều kiện `r.created_at >= o.created_at` khỏi `AI_SQL`, 4 phép kiểm lập tức thất bại (đơn 3 thay vì 2, dòng 4 thay vì 3, doanh thu 1.940.000 thay vì 1.490.000, nguồn `[3,0,1]`); mã nguồn đã khôi phục sau thử nghiệm.
 
@@ -211,22 +212,26 @@ S4-03 sửa `AiCrossSellService` (ghi `ai_recommendations`, single-flight), nên
 - Tỷ lệ `CACHE` giảm 44 → 33 **không phải thoái lui**: các request đến cùng lúc nay chờ kết quả của lần gọi đầu (tính là `AI`) thay vì mỗi request tự gọi LLM rồi sau đó mới trúng cache. **Chỉ số `CACHE %` không còn phản ánh đúng hiệu quả; chỉ số đúng là số lần gọi LLM** — nay bằng số khóa khác nhau (15/15).
 - Trước single-flight, với bộ minh chứng của DS3 (cùng cấu trúc tải), 100 request đồng thời cho 6 sản phẩm làm tràn bulkhead và mở breaker, chỉ 31 request nhận kết quả AI; sau đó 0 request bị `CIRCUIT_OPEN`/`LLM_BULKHEAD_FULL` (xem DS3 §7.4). Lần chạy "trước" không được lưu tệp.
 
-### 8a. Gemini thật cho gợi ý bán kèm (02/12/2026; GPT vẫn mô phỏng)
+### 8a. Gemini thật cho gợi ý bán kèm (02/12/2026; nhánh `dev_vu`)
 
-**Quyết định:** OpenAI giữ adapter mô phỏng (API của OpenAI phải trả phí trước). Gemini gọi API thật qua gói miễn phí. **Mặc định là `GEMINI`**: máy nào chạy backend chỉ cần đặt `SASMS_AI_GEMINI_API_KEY` trong biến môi trường là có AI thật. Không có key (hoặc mất mạng) thì POS dùng gợi ý theo luật và backend ghi cảnh báo ngay khi khởi động; muốn demo bản mô phỏng thì đặt `SASMS_AI_PROVIDER=OPENAI`.
+**Quyết định:** OpenAI không có adapter thật (API của OpenAI phải trả phí trước). Gemini gọi API thật qua gói miễn phí bằng `GeminiLiveAdapter`. **Chỉ cần đặt `SASMS_AI_GEMINI_API_KEY`**: có key thì bean này được tạo và POS dùng Gemini thật; không có key thì không có adapter thật và POS luôn dùng gợi ý theo luật. Adapter mô phỏng (`OpenAiAdapter`, `GeminiAdapter`) chỉ tồn tại ở profile `local-demo` và **không bao giờ trả lời POS**, chỉ phục vụ `/api/v1/ai/simulate`.
 
 | Biến môi trường | Ý nghĩa |
 | --- | --- |
-| `SASMS_AI_PROVIDER` | Không cần đặt. `GEMINI` (mặc định, gọi thật) hoặc `OPENAI` (mô phỏng, không cần mạng); giá trị khác làm backend dừng khi khởi động |
-| `SASMS_AI_GEMINI_API_KEY` | **Biến duy nhất cần đặt.** Key Gemini API; chỉ đặt trong biến môi trường hoặc kho bí mật, không ghi vào code/tệp cấu hình |
+| `SASMS_AI_GEMINI_API_KEY` | **Biến duy nhất cần đặt.** Chỉ đặt trong biến môi trường hoặc kho bí mật, không ghi vào code/tệp cấu hình |
 | `SASMS_AI_GEMINI_MODEL` | Mặc định `gemini-3.5-flash-lite` |
+| `SASMS_AI_GEMINI_MAX_CALLS_PER_MINUTE` | Mặc định 60 mỗi instance; vượt mức → `LLM_QUOTA_GUARD`, chuyển luật, không gọi mạng |
+| `SASMS_FEATURES_AI_INTERACTIONS_ENABLED` | Bật sổ ghi gợi ý (mục 4a); mặc định tắt như các flag khác |
+
+**Chế độ** (trả trong `GET /api/v1/ai/status` trường `provider_mode` và ghi trong log `[AI-AUDIT] ... mode=`): `LIVE` (có key, gọi Gemini thật), `MOCK` (chỉ có adapter mô phỏng của local-demo; POS vẫn dùng luật), `UNCONFIGURED` (không adapter nào; POS dùng luật). `RULE_FALLBACK` là **nguồn của từng câu trả lời** (khi model lỗi/chậm/hết lượt), không phải chế độ.
 
 **Cách hoạt động:**
 
 - Trước khi gọi Gemini, backend lấy từ CSDL tối đa 50 sản phẩm **đang bán, còn hàng trong kho đó, không có trong giỏ** (`OPTIONS_SQL`), kèm tên và ngành hàng của sản phẩm trong giỏ (`CART_PRODUCTS_SQL`).
 - Gemini chỉ được chọn trong danh sách đó: `responseSchema` liệt kê đúng các SKU này (enum), adapter loại SKU ngoài danh sách, và bước kiểm giá/tồn kho cũ vẫn chạy sau cùng.
 - **Dữ liệu gửi đi chỉ có SKU, tên và ngành hàng**; không có giá, số tồn, khách hàng hay người dùng. Key chỉ nằm trong header `x-goog-api-key`, không ghi log.
-- Thiếu key, hết lượt (429), lỗi mạng, quá 2,5 s hoặc trả sai định dạng: POS nhận gợi ý theo luật như trước. Thiếu key thì log khởi động có dòng `AI provider is GEMINI but SASMS_AI_GEMINI_API_KEY is not set`; có key thì log có `GeminiAdapter LIVE mode`. `model_version` ghi tên model thật (`gemini-3.5-flash-lite`); khi thiếu key ghi `gemini-unconfigured`, không giả làm AI.
+- **Giới hạn 2.500 ms tính từ đầu request**: thời gian kiểm tra đầu vào và đọc danh mục được trừ vào thời gian chờ model (test: model chậm 6 s → request kết thúc < 2,9 s; đọc danh mục 1,5 s + model 1,5 s → chuyển luật). Bước kiểm giá/tồn sau khi có câu trả lời là truy vấn có chỉ mục, **không nằm trong** 2.500 ms và được báo trong `took_ms`.
+- Lỗi mạng, HTTP 429/5xx, quá hạn hoặc trả sai định dạng: POS nhận gợi ý theo luật. Log khởi động có `AI mode LIVE` hoặc `SASMS_AI_GEMINI_API_KEY is not set`. `/simulate` không bao giờ gọi Gemini thật nên không tốn quota.
 
 **Mẫu đo cục bộ** (`ds4-ai-gemini-live-sample.json`; 20 lần gọi tuần tự, máy cá nhân, gói miễn phí, **không phải số chính thức**):
 
@@ -258,10 +263,10 @@ Giỏ có Tivi: Gemini chỉ chọn phụ kiện Tivi (cáp HDMI 2.1, giá treo,
 | Làm mới ≤ 1 phút | **CÓ** (cơ chế + test) | Mục 7; chưa đo đầu-cuối trình duyệt |
 | **Ảnh Dashboard** | **CHƯA CÓ** | Cần chạy backend + frontend với flag bật và dữ liệu thật; không dùng ảnh dựng giả |
 | Log deploy Production | **CHƯA CÓ** | Thuộc S4-08 (Kiên) |
-| PR đã merge | **CHƯA CÓ** | Mã trên nhánh `Vu_AI`, chờ PR và duyệt V009 (Kiên) |
+| PR đã merge | **CHƯA CÓ** | PR #59 (`Vu_AI`) đã merge nhưng hỏng; bản sửa trên nhánh `dev_vu`, chờ PR và duyệt V010 (Kiên) |
 | PO ký Review | **CHƯA CÓ** | Biên bản mẫu bên dưới để trống |
 
-**Cách chụp ảnh Dashboard (khi đã có môi trường):** (1) bật `SASMS_FEATURES_STORE_DASHBOARD_API_ENABLED=true`; (2) áp dụng `database/runtime-roles.sql` mới; (3) đăng nhập tài khoản `STORE_MANAGER` của store; (4) áp dụng migration đến V009, chạy vài lượt bán kèm tại POS (hiển thị gợi ý, bấm "+ Thêm vào giỏ") để có `ai_recommendations` và sự kiện SHOWN/ACCEPTED, chốt đơn PAID; (5) mở trang Dashboard, chọn kỳ, chụp toàn bộ khối "Hiệu quả AI" và dòng "Cập nhật lúc"; (6) chạy `scripts/validate_ai_sprint34.py` trên DB cách ly và đính kèm kết quả để chứng minh số liệu khớp.
+**Cách chụp ảnh Dashboard (khi đã có môi trường):** (1) bật `SASMS_FEATURES_STORE_DASHBOARD_API_ENABLED=true`; (2) áp dụng `database/runtime-roles.sql` mới; (3) đăng nhập tài khoản `STORE_MANAGER` của store; (4) áp dụng migration đến V010, bật `SASMS_FEATURES_AI_INTERACTIONS_ENABLED=true`, chạy vài lượt bán kèm tại POS (hiển thị gợi ý, bấm "+ Thêm vào giỏ") để có `ai_recommendations` và sự kiện SHOWN/ACCEPTED, chốt đơn PAID; (5) mở trang Dashboard, chọn kỳ, chụp toàn bộ khối "Hiệu quả AI" và dòng "Cập nhật lúc"; (6) chạy `scripts/validate_ai_sprint34.py` trên DB cách ly và đính kèm kết quả để chứng minh số liệu khớp.
 
 ### Biên bản ký duyệt Sprint 4 Review — phần AI/BI (mẫu, **chưa ký**)
 
@@ -282,16 +287,18 @@ Giỏ có Tivi: Gemini chỉ chọn phụ kiện Tivi (cáp HDMI 2.1, giá treo,
 
 ## 11. Giới hạn và điều chưa được kiểm chứng
 
-1. **Sự kiện hiển thị/chấp nhận đã có (V009) nhưng QA chưa xác nhận trên bản chạy thật.** `BUG-D73-01` cần retest `TC-AI-018` trên Staging có V009 và OIDC frontend. V009 là thay đổi schema thuộc phần DB, **cần Kiên duyệt** trước khi merge. "ACCEPTED" nghĩa là thu ngân bấm thêm vào giỏ, chưa chắc khách mua; SHOWN được gửi lại mỗi lần giỏ đổi và danh sách gợi ý hiển thị lại.
+1. **Sổ ghi gợi ý (V009 + V010) đã kiểm trên PostgreSQL 16 và qua HTTP cục bộ, nhưng QA chưa xác nhận trên Staging.** `BUG-D73-01` cần retest `TC-AI-018` trên Staging có V010, flag `SASMS_FEATURES_AI_INTERACTIONS_ENABLED=true` và OIDC frontend. V010 là thay đổi schema, **cần Kiên duyệt**. "ACCEPTED" nghĩa là thu ngân bấm thêm vào giỏ, chưa chắc khách mua.
+   **Lưu ý Staging:** `scripts/provision_staging_e2e.sql` cấp `INSERT/UPDATE/DELETE` trên **mọi bảng** `sasms` và `EXECUTE` mọi hàm cho `sasms_app`. Trên DB dựng bằng script này, quyền không còn ép "chỉ ghi qua hàm `sasms_bi`" (CI và `runtime-roles.sql` không dùng script đó). Cần Kiên thu hẹp quyền của script.
 2. **Phân bổ nguồn chỉ tính trên dòng đã bán** (không phải trên mọi gợi ý đã sinh), vì `ai_recommendations` không có cột store nên không thể lọc theo store cho gợi ý chưa chuyển đổi mà không lộ dữ liệu liên store.
 3. **`score` là điểm xếp hạng** (1,0 giảm dần 0,1/vị trí, tối thiểu 0,1), **không phải độ tin cậy của mô hình**; cột `NOT NULL` buộc phải có giá trị.
 4. **`expires_at` = 60 phút** (hằng số `EXPIRY_MINUTES`) chỉ là hạn lưu vết; điều kiện quy gán dùng `created_at`, không dùng `expires_at`.
 5. **Mỗi lần gọi bán kèm ghi tối đa 100 dòng** (giỏ × gợi ý), có thể ghi lặp khi giỏ đổi; truy vấn quy gán xử lý trùng nhưng bảng sẽ lớn dần — cần chính sách dọn dữ liệu cũ (Kiên).
 6. **Khoảng quy gán dựa trên `sales_orders.created_at`**: nếu POS chỉ tạo đơn lúc chốt, gợi ý tạo trước thời điểm đó sẽ không được quy gán. Cần xác nhận với Thái cách POS tạo đơn DRAFT.
-7. **Đối soát DS4 đã chạy lại trên PostgreSQL 16.15 (44/44, 02/12/2026)**, chạy tay trên DB tạm; `validate_ai_sprint34.py` **chưa nằm trong CI**. V009 và hồi quy Sprint 4 cũng đã chạy trên 16.15 (mục 4a); CI `sprint4.yml` đã cập nhật lên V009/42 bảng nhưng chưa chạy trên GitHub.
-8. **Gemini đã gọi thật (gói miễn phí), OpenAI vẫn mô phỏng** (mục 8a). Mẫu p95 1.056 ms chỉ là 20 lần gọi tuần tự trên máy cá nhân, chưa đo đồng thời, chưa đo trên Staging, chưa đo với danh mục cỡ thật (prompt mang tối đa 50 sản phẩm, xếp theo SKU, chưa xếp theo mức liên quan). Gói miễn phí giới hạn lượt gọi/ngày và Google được dùng nội dung để cải thiện sản phẩm; cần An/PO ghi nhận quyết định gửi SKU/tên sản phẩm ra dịch vụ ngoài. Adapter mô phỏng vẫn ghi `model_version` dạng `mock-…`.
+7. **Đối soát DS4 chạy tay trên PostgreSQL 16.15 (45/45, 02/12/2026)**; `validate_ai_sprint34.py` **chưa nằm trong CI**. Sổ ghi V010 và hồi quy Sprint 4 nằm trong CI `sprint4.yml` (V010/42 bảng) và đã chạy đạt trên máy với cùng tham số; chưa chạy trên GitHub.
+8. **Gemini đã gọi thật (gói miễn phí), OpenAI không có adapter thật** (mục 8a). Mẫu p95 1.056 ms chỉ là 20 lần gọi tuần tự trên máy cá nhân, chưa đo đồng thời, chưa đo trên Staging, chưa đo với danh mục cỡ thật (prompt mang tối đa 50 sản phẩm, xếp theo SKU, chưa xếp theo mức liên quan). Giới hạn 60 lượt/phút là theo từng instance, không phải toàn hệ thống. Gói miễn phí giới hạn lượt gọi/ngày và Google được dùng nội dung để cải thiện sản phẩm; cần An/PO ghi nhận quyết định gửi SKU/tên sản phẩm ra dịch vụ ngoài.
 9. **Dashboard mặc định tắt** (flag) và chỉ `STORE_MANAGER` có `reports.read`; ngoài `ai.use`/`reports.read` còn phụ thuộc cách gán vai trò (mục 6, phát hiện phụ).
-10. Chưa kiểm thử giao diện bằng trình duyệt thật; 70 test Node + `vite build` đều đạt nhưng chưa có test render component.
+10. Chưa kiểm thử giao diện bằng trình duyệt thật; 118 test Node + `vite build` đều đạt nhưng chưa có test render component.
+11. **Doanh thu quy gán (`ai_effectiveness`) là ước lượng**: `ai_recommendations` không có cột đơn hàng/cửa hàng/phiên, nên quy gán dựa trên sản phẩm + khoảng thời gian đơn mở. Nhãn `ATTRIBUTION_ESTIMATE` giữ nguyên; muốn quy gán chính xác cần nối với sổ ghi V010 (ACCEPTED theo cửa hàng, thu ngân, thời gian đơn) — đề xuất cho Sprint sau, cần thống nhất với Thái/Kiên.
 
 ---
 
@@ -302,17 +309,16 @@ Giỏ có Tivi: Gemini chỉ chọn phụ kiện Tivi (cáp HDMI 2.1, giá treo,
 | `AiSingleFlightTest` | 4/4 | Gộp request, khóa độc lập, follower timeout, leader lỗi |
 | `AiRecommendationRecordingTest` | 5/5 | Nguồn LLM/CACHE/RULE, lỗi ghi không hại POS, không ghi khi rỗng |
 | `JdbcAiRecommendationRecorderTest` | 1/1 | Cột INSERT khớp danh sách GRANT |
-| `StoreDashboardServiceTest` | 9/9 | Tỷ trọng 12,50 %; doanh thu 0 → `N/A`; tỷ lệ chấp nhận 3/8 = 37,50 %; không SHOWN → `N/A`; thiếu V009 → `N/A_EVENT_STORE_UNAVAILABLE`; chặn trước truy vấn khi thiếu quyền |
-| `JdbcStoreDashboardDataAccessTest` | 6/6 | Cấu trúc `AI_SQL` và `ACCEPTANCE_SQL`; thiếu bảng V009 → không truy vấn; kiểm tồn tại bảng chỉ một lần |
-| `AiEventRecordingTest` | 8/8 | SHOWN/ACCEPTED ghi đúng dòng và nguồn; 403 khi sai store/kho; SKU lạ → 422 không ghi một phần; lỗi CSDL không trả `RECORDED`; thiếu recorder → từ chối |
+| `StoreDashboardServiceTest` | 10/10 | Tỷ trọng 12,50 %; doanh thu 0 → `N/A`; 5/20 = 25 % `MEASURED`; sổ ghi không khả dụng → `N/A_EVENT_STORE_UNAVAILABLE`; không SHOWN → `N/A_NO_SHOWN_EVENTS`; ACCEPTED > SHOWN → `N/A_INCONSISTENT_COUNTS` không có tỷ lệ; chặn trước truy vấn khi thiếu quyền |
+| `JdbcStoreDashboardDataAccessTest` | 3/3 | Cấu trúc `AI_SQL` (mô phỏng nhận theo `model_version LIKE 'mock-%'`) |
 | `StoreDashboardControllerTest` | 2/2 | |
-| `AiCrossSellServiceResilienceTest` / `AiCrossSellControllerTest` / `AiSprint2EvidenceTest` | 5 + 14 + 1 | Hồi quy bán kèm |
-| `GeminiAdapterTest` | 10/10 | Máy chủ giả trên loopback: key chỉ ở header; enum SKU = danh sách còn hàng; loại SKU bịa/trùng/lý do rỗng; 429 và JSON hỏng → ném lỗi để chuyển luật; thiếu key/không có lựa chọn → không gọi mạng; chặn HTTP ngoài loopback |
-| `AiCrossSellCatalogProviderTest` | 6/6 | Model thật nhận đúng danh sách còn hàng và vẫn qua bước kiểm giá; adapter mô phỏng không đọc danh mục; Gemini thiếu key → `RULE_FALLBACK` và được báo là thiếu key; **mặc định là GEMINI** (cả `@Value` lẫn `application.properties`); `SASMS_AI_PROVIDER` chỉ nhận OPENAI/GEMINI |
-| Frontend (`npm test`) | 70/70 | Gồm `dashboardView.test.js` (ghi chú tỷ lệ chấp nhận theo trạng thái) và `aiPosService.test.js` (gửi SHOWN/ACCEPTED); `vite build` thành công |
-| **Toàn bộ backend** (02/12/2026) | **379 PASS · 0 FAIL · 18 SKIPPED** (397 test) | 18 là test tích hợp/bằng chứng cần biến môi trường |
-| **Đối soát PostgreSQL** | **44/44** | `ds4-ai-dashboard-reconciliation.json` (PG 16.15) |
-| **V009 trên PostgreSQL 16.15** | **13/13** + 33 hồi quy S4 + 34 khôi phục | `ds4-ai-event-store-validation.json` |
+| `AiCrossSellServiceResilienceTest` / `AiCrossSellControllerTest` / `AiSprint2EvidenceTest` | 8 + 16 + 1 | Hồi quy bán kèm; `/status` trả `provider_mode` |
+| `GeminiLiveAdapterTest` | 10/10 | Máy chủ giả trên loopback: key chỉ ở header; enum SKU = danh sách còn hàng; loại SKU bịa/trùng/lý do rỗng; 429 và JSON hỏng → ném lỗi (không lộ key); không có lựa chọn/không có danh mục → không gọi mạng; giới hạn lượt/phút; chặn HTTP ngoài loopback; bean chỉ tạo khi có key |
+| `AiCrossSellLiveProviderTest` | 8/8 | Chế độ LIVE/MOCK/UNCONFIGURED; model thật nhận đúng danh sách còn hàng và vẫn qua kiểm giá; adapter mô phỏng không trả lời POS; model chậm bị cắt ở hạn request (< 2,9 s); thời gian đọc danh mục trừ vào thời gian chờ model; vượt quota → luật, không gọi; `/simulate` không tốn quota; trạng thái `DUPLICATE`/`UNTRACKED` |
+| Frontend (`npm test`) | 118/118 | Gồm `dashboardView.test.js` (chỉ hiện tỷ lệ khi `MEASURED` và trong 0–100; ghi chú cho từng trạng thái) và `aiPosService.test.js` (gửi SHOWN/ACCEPTED kèm `recommendation_id`); `vite build` thành công |
+| **Toàn bộ backend** (02/12/2026, `dev_vu`) | **485 PASS · 0 FAIL · 21 SKIPPED** (506 test) | 21 là test tích hợp/bằng chứng cần biến môi trường; `mvn verify` đóng gói jar thành công |
+| **Đối soát PostgreSQL** | **45/45** | `ds4-ai-dashboard-reconciliation.json` (PG 16.15) |
+| **Sổ ghi V009 + V010 trên PostgreSQL 16** | **23/23** + 33 hồi quy S4 + benchmark CI + 34 khôi phục | `ds4-ai-event-store-validation.json` |
 
 ---
 
@@ -320,8 +326,8 @@ Giỏ có Tivi: Gemini chỉ chọn phụ kiện Tivi (cáp HDMI 2.1, giá treo,
 
 | Người nhận | Việc |
 | --- | --- |
-| **Trần Trung Kiên** | Duyệt `GRANT INSERT` vào `runtime-roles.sql`; cân nhắc đưa `scripts/validate_ai_sprint34.py` vào CI (đã đạt 44/44 khi chạy tay trên PG 16.15); đo `AI_SQL`/INSERT ở quy mô lớn, cân nhắc chỉ mục và chính sách dọn `ai_recommendations`; **duyệt V009 `ai_recommendation_events`** và các thay đổi `validate_sprint4*.py`, `sprint4.yml`, `runtime-roles.sql`, `database/sprint4/*` |
-| **Vũ Duy Thái** | Bật flag dashboard ở Staging/Production; xác nhận POS tạo đơn DRAFT trước khi gọi bán kèm (giới hạn 6); phối hợp retest `BUG-D73-01` sau khi nối OIDC frontend |
+| **Trần Trung Kiên** | **Duyệt V010 `sasms_bi`** (hàm `SECURITY DEFINER`, thu hồi INSERT/SELECT trực tiếp) và các thay đổi `runtime-roles.sql`, `validate_sprint4*.py`, `sprint4.yml`, `database/sprint4/*`, `package_sprint3_db.py`, `baseline_queries.json`; **thu hẹp quyền trong `scripts/provision_staging_e2e.sql`**; cân nhắc đưa `scripts/validate_ai_sprint34.py` vào CI; chính sách dọn `ai_recommendations` |
+| **Vũ Duy Thái** | Review phần AI trên `dev_vu` (thiết kế PR #58 được giữ, Gemini thật gắn vào); bật `SASMS_FEATURES_AI_INTERACTIONS_ENABLED` và flag dashboard ở Staging; xác nhận POS tạo đơn DRAFT trước khi gọi bán kèm; thống nhất cách quy gán doanh thu chính xác (mục 11.11) |
 | **Nguyễn Quang Huy** | Chấp nhận định nghĩa tỷ lệ chấp nhận (ACCEPTED = bấm thêm vào giỏ) và nhãn "ước lượng" cho doanh thu quy gán; chốt vai trò được xem dashboard; ký biên bản |
-| **Phạm Đại Phát** | Retest `TC-AI-018` (`BUG-D73-01`) trên Staging có V009; đưa các kịch bản mục 4a/6/8 vào D73/D79 và báo cáo E2E; ghi lỗi vào D80 |
-| **Nguyễn Tiến Vũ** | Chụp ảnh Dashboard khi có Staging; đo p95 Gemini đồng thời trên Staging; PR cho `BUG-D73-01` và Gemini thật; xin An/PO ghi nhận quyết định dùng gói miễn phí |
+| **Phạm Đại Phát** | Retest `TC-AI-018` (`BUG-D73-01`) trên Staging có V010 (gồm gửi lặp → `DUPLICATE`, ACCEPTED trước SHOWN → 409); đưa các kịch bản mục 4a/6/8 vào D73/D79 và báo cáo E2E; ghi lỗi vào D80 |
+| **Nguyễn Tiến Vũ** | PR `dev_vu` (sửa merge PR #59, V010, Gemini thật, 2 lỗi DB CI); chụp ảnh Dashboard khi có Staging; đo p95 Gemini đồng thời trên Staging; xin An/PO ghi nhận quyết định dùng gói miễn phí |

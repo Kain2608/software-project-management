@@ -50,13 +50,27 @@ export function dashboardUtcRange(fromDay, toDay) {
 
 const ACCEPTANCE_NOTES = {
   MEASURED: 'Tỷ lệ chấp nhận = số gợi ý thu ngân bấm "+ Thêm vào giỏ" (ACCEPTED) / số gợi ý đã hiển thị trên POS (SHOWN) trong kỳ.',
+  'N/A_NO_SHOWN_EVENTS': 'Chưa có gợi ý nào được hiển thị trên POS trong kỳ nên tỷ lệ chấp nhận là N/A.',
+  // Older backends sent this name for the same situation.
   'N/A_NO_ACCEPTANCE_EVENTS': 'Chưa có gợi ý nào được hiển thị trên POS trong kỳ nên tỷ lệ chấp nhận là N/A.',
-  'N/A_EVENT_STORE_UNAVAILABLE': 'CSDL chưa áp dụng migration V009 (bảng sự kiện SHOWN/ACCEPTED) nên tỷ lệ chấp nhận là N/A.',
+  'N/A_EVENT_STORE_UNAVAILABLE': 'Sổ ghi gợi ý AI (migration V010) chưa được áp dụng hoặc chưa bật nên tỷ lệ chấp nhận là N/A.',
+  'N/A_INCONSISTENT_COUNTS': 'Số liệu SHOWN/ACCEPTED không nhất quán (ACCEPTED lớn hơn SHOWN) nên không hiển thị tỷ lệ; cần kiểm tra dữ liệu.',
 }
 
 /** Explains the acceptance figure from the backend ai_acceptance_state; unknown or old APIs fall back to N/A. */
 export function acceptanceNote(state) {
   return ACCEPTANCE_NOTES[state] ?? 'Backend chưa trả trạng thái tỷ lệ chấp nhận nên hiển thị N/A.'
+}
+
+/**
+ * The rate is shown only when the backend says MEASURED and the value is a number in [0, 100]; any other
+ * combination (missing state, N/A state with a number, out-of-range value) is shown as N/A.
+ */
+export function acceptanceLabel(data) {
+  const rate = Number(data?.ai_acceptance_rate)
+  if (data?.ai_acceptance_state !== 'MEASURED' || data?.ai_acceptance_rate == null || !Number.isFinite(rate)
+    || rate < 0 || rate > 100) return 'N/A'
+  return `${data.ai_acceptance_rate}%`
 }
 
 /** Normalises the ai_effectiveness block. Zero sales or older APIs show N/A. */
@@ -76,7 +90,7 @@ export function aiEffectivenessView(data) {
       label,
       count: ai?.source_breakdown?.[key] ?? 0,
     })),
-    acceptanceLabel: data?.ai_acceptance_rate == null ? 'N/A' : `${data.ai_acceptance_rate}%`,
+    acceptanceLabel: acceptanceLabel(data),
     acceptanceNote: acceptanceNote(data?.ai_acceptance_state),
   }
 }

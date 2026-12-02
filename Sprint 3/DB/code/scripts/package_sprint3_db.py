@@ -59,6 +59,15 @@ SOURCE_GROUPS = {
         'SmsPostgreSqlIntegrationTest.java',
     },
 }
+# Known files in those folders that are deliberately NOT part of the Sprint 3 DB handoff. The SMS monitor API
+# (controller/service/read model) came later with the TV4 integration (PR #58); it is application code, not the
+# Sprint 3 outbox/worker delivery. Any other new file still fails the check so it is reviewed, never dropped silently.
+EXCLUDED_FROM_SNAPSHOT = {
+    f'{JAVA}/sms/*.java': {
+        'JdbcSmsMonitorDataAccess.java', 'SmsMonitorController.java', 'SmsMonitorDataAccess.java',
+        'SmsMonitorResponse.java', 'SmsMonitorService.java',
+    },
+}
 PRESERVED_FILES = {'README.md'}
 
 
@@ -89,7 +98,8 @@ def safe_path(root: Path, path: Path) -> None:
 def source_files(root: Path) -> dict[str, bytes]:
     paths = set(EXACT_SOURCES)
     for pattern, expected_names in SOURCE_GROUPS.items():
-        found = sorted(root.glob(pattern))
+        excluded = EXCLUDED_FROM_SNAPSHOT.get(pattern, set())
+        found = sorted(path for path in root.glob(pattern) if path.name not in excluded)
         names = {path.name for path in found if path.is_file()}
         if names != expected_names:
             raise ValueError(f'Source allowlist changed for {pattern}: '

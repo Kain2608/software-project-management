@@ -3,15 +3,13 @@ package com.smartelectronicsupermarket.sms;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
-import java.net.URI;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
+import com.smartelectronicsupermarket.IsolatedPostgres;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -24,19 +22,15 @@ class SmsPostgreSqlIntegrationTest {
     private static final UUID CATEGORY = UUID.fromString("00000000-0000-4000-8000-000000000021");
     private static final UUID SUPPLIER = UUID.fromString("00000000-0000-4000-8000-000000000040");
 
-    @Test void committedWarrantyEventPassesThroughMockWorkerWithoutChangingWarranty() {
-        String url = System.getenv("SASMS_S3_JDBC_URL");
-        String user = System.getenv("SASMS_S3_JDBC_USER");
-        String password = System.getenv("SASMS_S3_JDBC_PASSWORD");
-        assumeTrue(url != null && !url.isBlank() && user != null && !user.isBlank() && password != null,
-                "Set SASMS_S3_JDBC_URL, SASMS_S3_JDBC_USER and SASMS_S3_JDBC_PASSWORD for the isolated PostgreSQL test");
-        assertTrue(url.startsWith("jdbc:postgresql://"));
-        URI target = URI.create(url.substring("jdbc:".length()));
-        assertTrue(Set.of("127.0.0.1", "localhost", "[::1]", "::1").contains(target.getHost()),
-                "Integration fixtures require a loopback database");
-        assertTrue(target.getPath().matches("/sasms_s3_[a-z0-9_]+"),
-                "Use a NEW isolated database named sasms_s3_<suffix>");
-        var datasource = new DriverManagerDataSource(url, user, password);
+    @Test void committedWarrantyEventPassesThroughMockWorkerWithoutChangingWarranty() throws Exception {
+        assumeTrue("true".equalsIgnoreCase(System.getenv("SASMS_SMS_PG_IT_ENABLED")),
+                "Enable only on a provisioned isolated V007 PostgreSQL test instance");
+        var isolated = IsolatedPostgres.configured(IsolatedPostgres.Target.SMS);
+        isolated.verify();
+        var datasource = isolated.adminDataSource();
+        var runtime = isolated.runtimeDataSource();
+        var workerJdbc = new JdbcTemplate(runtime);
+        var workerTransactions = new DataSourceTransactionManager(runtime);
         JdbcTemplate jdbc = new JdbcTemplate(datasource);
         var manager = new DataSourceTransactionManager(datasource);
         var transaction = new TransactionTemplate(manager);
@@ -74,7 +68,7 @@ class SmsPostgreSqlIntegrationTest {
                 sends.incrementAndGet();
                 return mock.send(request);
             };
-            var worker = new SmsOutboxWorker(jdbc, observedMock, mapper, manager);
+            var worker = new SmsOutboxWorker(workerJdbc, observedMock, mapper, workerTransactions);
             worker.poll();
             worker.poll();
             assertEquals(1, sends.get(), "The committed mock event must not be sent a second time");

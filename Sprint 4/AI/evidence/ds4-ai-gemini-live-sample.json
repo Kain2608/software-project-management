@@ -2,7 +2,7 @@
   "task": "S4-03 live Gemini cross-sell (GPT stays simulated)",
   "generated_at": "2026-12-02T09:08:52.914109+00:00",
   "environment": "LOCAL machine: backend + PostgreSQL 16.15 container + local test IdP; NOT Staging",
-  "provider": "GEMINI (SASMS_AI_PROVIDER=GEMINI)",
+  "provider": "GEMINI (live adapter at the time: GeminiAdapter on Vu_AI; since dev_vu the same call lives in GeminiLiveAdapter, enabled by SASMS_AI_GEMINI_API_KEY)",
   "model": "gemini-3.5-flash-lite",
   "api_tier": "Gemini API free tier (Google may use free-tier content to improve its products)",
   "data_sent_to_model": "cart and in-stock option SKU, product name, category only; no price, stock count, customer or user data",

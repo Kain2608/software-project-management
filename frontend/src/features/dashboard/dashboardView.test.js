@@ -88,9 +88,19 @@ test('measured acceptance rate is shown with its SHOWN/ACCEPTED explanation', ()
   assert.doesNotMatch(view.acceptanceNote, /N\/A/)
 })
 
-test('each N/A acceptance state explains why, including a database without V009', () => {
+test('each N/A acceptance state explains why, including a database without the V010 ledger', () => {
+  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_NO_SHOWN_EVENTS' }).acceptanceNote, /Chưa có gợi ý/)
   assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_NO_ACCEPTANCE_EVENTS' }).acceptanceNote, /Chưa có gợi ý/)
-  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_EVENT_STORE_UNAVAILABLE' }).acceptanceNote, /V009/)
+  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_EVENT_STORE_UNAVAILABLE' }).acceptanceNote, /V010/)
+  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_INCONSISTENT_COUNTS' }).acceptanceNote, /không nhất quán/)
   assert.match(aiEffectivenessView({}).acceptanceNote, /N\/A/)
   assert.match(acceptanceNote('SOMETHING_NEW'), /N\/A/)
+})
+
+test('a rate is shown only when the state is MEASURED and the value is within 0-100', () => {
+  assert.equal(aiEffectivenessView({ ai_acceptance_rate: 40, ai_acceptance_state: 'MEASURED' }).acceptanceLabel, '40%')
+  assert.equal(aiEffectivenessView({ ai_acceptance_rate: 40, ai_acceptance_state: 'N/A_NO_SHOWN_EVENTS' }).acceptanceLabel, 'N/A')
+  assert.equal(aiEffectivenessView({ ai_acceptance_rate: 40 }).acceptanceLabel, 'N/A')
+  assert.equal(aiEffectivenessView({ ai_acceptance_rate: 150, ai_acceptance_state: 'MEASURED' }).acceptanceLabel, 'N/A')
+  assert.equal(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'MEASURED' }).acceptanceLabel, 'N/A')
 })

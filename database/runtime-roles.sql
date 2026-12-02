@@ -28,7 +28,14 @@ GRANT INSERT (source_product_id, recommended_product_id, source, score, model_ve
 -- this covers roles created after V009. A baseline without V009 is left unchanged.
 DO $$
 BEGIN
-    IF to_regclass('sasms.ai_recommendation_events') IS NOT NULL THEN
+    -- V010 replaces direct table access with the sasms_bi ledger functions; V009-only keeps the V009 grants.
+    IF to_regprocedure('sasms_bi.record_event(uuid,uuid,uuid,uuid,text)') IS NOT NULL THEN
+        REVOKE INSERT, SELECT ON sasms.ai_recommendation_events FROM sasms_app;
+        GRANT USAGE ON SCHEMA sasms_bi TO sasms_app;
+        GRANT EXECUTE ON FUNCTION sasms_bi.issue(uuid,uuid,uuid,uuid[],text),
+            sasms_bi.record_event(uuid,uuid,uuid,uuid,text),
+            sasms_bi.interaction_metrics(uuid,uuid,timestamptz,timestamptz) TO sasms_app;
+    ELSIF to_regclass('sasms.ai_recommendation_events') IS NOT NULL THEN
         GRANT SELECT ON sasms.ai_recommendation_events TO sasms_app;
         GRANT INSERT (event_type, store_id, warehouse_id, product_id, source, actor_id)
             ON sasms.ai_recommendation_events TO sasms_app;

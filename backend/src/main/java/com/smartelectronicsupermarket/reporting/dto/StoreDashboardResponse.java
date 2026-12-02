@@ -7,7 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.smartelectronicsupermarket.reporting.data.AiAcceptanceRecord;
 import com.smartelectronicsupermarket.reporting.data.AiEffectivenessRecord;
 import com.smartelectronicsupermarket.reporting.data.RefundMetrics;
 import com.smartelectronicsupermarket.reporting.data.InteractionMetrics;
@@ -55,6 +54,22 @@ public record StoreDashboardResponse(@JsonProperty("store_id") UUID storeId,Inst
             @JsonProperty("revenue_share_percent") BigDecimal revenueSharePercent,
             @JsonProperty("source_breakdown") Map<String,Long> sourceBreakdown){}
 
+    /**
+     * MEASURED: 0 <= ACCEPTED <= SHOWN and SHOWN > 0, rate given. N/A_EVENT_STORE_UNAVAILABLE: the ledger (V010) is
+     * missing or not granted. N/A_NO_SHOWN_EVENTS: no suggestion was shown in the range. N/A_INCONSISTENT_COUNTS:
+     * ACCEPTED > SHOWN or a negative count; the ledger prevents this, so the rate is withheld rather than shown >100%.
+     */
+    public static String acceptanceState(Interactions interactions) {
+        if (interactions == null || !"AVAILABLE".equals(interactions.state())
+                || interactions.shown() == null || interactions.accepted() == null) {
+            return "N/A_EVENT_STORE_UNAVAILABLE";
+        }
+        if (interactions.shown() < 0 || interactions.accepted() < 0 || interactions.accepted() > interactions.shown()) {
+            return "N/A_INCONSISTENT_COUNTS";
+        }
+        return interactions.shown() == 0 ? "N/A_NO_SHOWN_EVENTS" : "MEASURED";
+    }
+
     public static AiEffectiveness effectiveness(AiEffectivenessRecord a,BigDecimal grossPaidRevenue){
         AiEffectivenessRecord r=a==null?AiEffectivenessRecord.EMPTY:a;
         BigDecimal share=grossPaidRevenue!=null&&grossPaidRevenue.signum()>0
@@ -65,28 +80,29 @@ public record StoreDashboardResponse(@JsonProperty("store_id") UUID storeId,Inst
                         "MOCK",r.mockItemCount()));
     }
 
-    /** Percent of SHOWN suggestions that were ACCEPTED; null (N/A) when nothing was shown, never a division by zero. */
-    public static BigDecimal acceptanceRate(AiAcceptanceRecord a){
-        AiAcceptanceRecord r=a==null?AiAcceptanceRecord.EMPTY:a;
-        return r.shownCount()>0
-                ?BigDecimal.valueOf(r.acceptedCount()).multiply(BigDecimal.valueOf(100))
-                        .divide(BigDecimal.valueOf(r.shownCount()),2,RoundingMode.HALF_UP)
-                :null;
-    }
-
-    /** MEASURED, N/A_NO_ACCEPTANCE_EVENTS (nothing shown in range) or N/A_EVENT_STORE_UNAVAILABLE (V009 missing). */
-    public static String acceptanceState(AiAcceptanceRecord a){
-        if(a==null) return "N/A_EVENT_STORE_UNAVAILABLE";
-        return acceptanceRate(a)==null?"N/A_NO_ACCEPTANCE_EVENTS":"MEASURED";
+    public static StoreDashboardResponse from(UUID store,Instant from,Instant to,StoreSummaryRecord s,
+            List<ProductSalesRecord> p,AiEffectivenessRecord ai){
+        return from(store,from,to,s,p,ai,null,null);
     }
 
     public static StoreDashboardResponse from(UUID store,Instant from,Instant to,StoreSummaryRecord s,
-            List<ProductSalesRecord> p,AiEffectivenessRecord ai,AiAcceptanceRecord acceptance){
-        BigDecimal rate=acceptanceRate(acceptance);
+            List<ProductSalesRecord> p,AiEffectivenessRecord ai, RefundMetrics refund, List<InteractionMetrics> events) {
+        Refunds refunds = refund == null ? new Refunds("UNAVAILABLE",null,null,null,null) :
+                new Refunds("AVAILABLE",refund.confirmedAmount(),s.grossPaidRevenue().subtract(refund.confirmedAmount()),
+                        refund.refundCount(),refund.exchangeCount());
+        Interactions interactions = events == null ? new Interactions("UNAVAILABLE",null,null,Map.of()) :
+                new Interactions("AVAILABLE", events.stream().mapToLong(InteractionMetrics::shown).sum(),
+                        events.stream().mapToLong(InteractionMetrics::accepted).sum(),
+                        events.stream().collect(java.util.stream.Collectors.toUnmodifiableMap(InteractionMetrics::source,
+                                row -> new SourceCount(row.shown(),row.accepted()))));
+        String state = acceptanceState(interactions);
+        BigDecimal rate = !"MEASURED".equals(state) ? null :
+                BigDecimal.valueOf(interactions.accepted()).multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(interactions.shown()),2,RoundingMode.HALF_UP);
         return new StoreDashboardResponse(store,from,to,Instant.now(),s.grossPaidRevenue(),s.paidOrderCount(),
                 s.availableDeviceCount(),s.receivedMovementCount(),s.soldMovementCount(),s.returnedMovementCount(),
-                rate,acceptanceState(acceptance),
+                rate,state,
                 p.stream().map(x->new Product(x.productId(),x.sku(),x.name(),x.quantity(),x.amount())).toList(),
-                effectiveness(ai,s.grossPaidRevenue()));
+                effectiveness(ai,s.grossPaidRevenue()),refunds,interactions);
     }
 }
