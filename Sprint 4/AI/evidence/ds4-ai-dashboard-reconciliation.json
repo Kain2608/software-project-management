@@ -1,8 +1,8 @@
 {
-  "task": "S4-03 TSK-04-02 (also validates S2-08, S3-03 SQL and the V009 acceptance telemetry, BUG-D73-01)",
-  "generated_at": "2026-12-02T09:07:24.425438+00:00",
+  "task": "S4-03 TSK-04-02 (also validates S2-08, S3-03 SQL and the V010 recommendation ledger, BUG-D73-01)",
+  "generated_at": "2026-12-02T13:30:25.691930+00:00",
   "database": {
-    "name": "sasms_ai_recon",
+    "name": "sasms_ai_recon2",
     "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
     "sasms_tables": 42
   },
@@ -10,7 +10,7 @@
   "fixture": {
     "orders": 7,
     "recommendations": 8,
-    "acceptance_events": 6,
+    "acceptance_events": 8,
     "stores": 2,
     "range": [
       "2026-11-01T00:00:00Z",
@@ -18,8 +18,8 @@
     ],
     "acceptance_range": "now() +/- 1 day (created_at is server-set)"
   },
-  "passed": 44,
-  "total": 44,
+  "passed": 45,
+  "total": 45,
   "checks": [
     {
       "check": "has_permission ai.use: cash_a @ store_a",
@@ -420,7 +420,7 @@
       "note": ""
     },
     {
-      "check": "V009 acceptance store A (recorder INSERT as sasms_app, 4 SHOWN / 1 ACCEPTED)",
+      "check": "V010 ledger store A: 4 SHOWN / 1 ACCEPTED (repeats ignored)",
       "expected": [
         4,
         1
@@ -430,17 +430,50 @@
         1
       ],
       "result": "PASS",
-      "note": "same SQL as JdbcAiEventRecorder.INSERT_SQL and ACCEPTANCE_SQL"
+      "note": "sasms_bi.issue -> record_event as sasms_app; second SHOWN/ACCEPTED of one recommendation is DUPLICATE"
     },
     {
-      "check": "V009 acceptance rate store A = ACCEPTED/SHOWN",
+      "check": "V010 acceptance rate store A = ACCEPTED/SHOWN",
       "expected": 25.0,
       "actual": 25.0,
       "result": "PASS",
       "note": ""
     },
     {
-      "check": "V009 acceptance store B is isolated",
+      "check": "V010 ledger store A per source (accepted/shown)",
+      "expected": {
+        "AI": [
+          1,
+          2
+        ],
+        "CACHE": [
+          0,
+          1
+        ],
+        "RULE_FALLBACK": [
+          0,
+          1
+        ]
+      },
+      "actual": {
+        "AI": [
+          1,
+          2
+        ],
+        "CACHE": [
+          0,
+          1
+        ],
+        "RULE_FALLBACK": [
+          0,
+          1
+        ]
+      },
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "check": "V010 ledger store B is isolated",
       "expected": [
         1,
         0
@@ -453,22 +486,16 @@
       "note": "SHOWN without ACCEPTED; store B events never reach store A"
     },
     {
-      "check": "V009 acceptance half-open range excludes events outside it",
-      "expected": [
-        0,
-        0
-      ],
-      "actual": [
-        0,
-        0
-      ],
+      "check": "V010 half-open range excludes events outside it",
+      "expected": [],
+      "actual": [],
       "result": "PASS",
-      "note": "SHOWN=0 -> dashboard reports N/A_NO_ACCEPTANCE_EVENTS instead of dividing by zero"
+      "note": "no SHOWN -> dashboard reports N/A_NO_SHOWN_EVENTS instead of dividing by zero"
     }
   ],
   "not_covered": [
     "HTTP/JWT layer",
     "Production data volume",
-    "Real LLM provider calls (adapters are mock)"
+    "Real LLM provider calls (GeminiLiveAdapter is tested against a loopback fake; see GeminiLiveAdapterTest)"
   ]
 }

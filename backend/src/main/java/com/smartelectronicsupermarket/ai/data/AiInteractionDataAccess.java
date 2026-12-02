@@ -30,7 +30,13 @@ public class AiInteractionDataAccess {
         return Map.copyOf(issued);
     }
 
-    public void record(UUID actor, UUID store, UUID warehouse, UUID recommendation, String kind) {
-        jdbc.queryForList("SELECT sasms_bi.record_event(?,?,?,?,?)", actor, store, warehouse, recommendation, kind);
+    /**
+     * V010 sasms_bi.record_event: RECORDED, or DUPLICATE for a repeat. The function rejects unknown/foreign
+     * recommendations (P0002 -> 404), ACCEPTED without SHOWN or an expired id (SF409 -> 409), bad input (SF400)
+     * and missing ai.use (42501 -> 403); ApiExceptionHandler maps those SQLSTATEs.
+     */
+    public String record(UUID actor, UUID store, UUID warehouse, UUID recommendation, String kind) {
+        return jdbc.queryForObject("SELECT sasms_bi.record_event(?,?,?,?,?)", String.class,
+                actor, store, warehouse, recommendation, kind);
     }
 }

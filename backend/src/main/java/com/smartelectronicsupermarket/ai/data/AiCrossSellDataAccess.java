@@ -19,14 +19,27 @@ public interface AiCrossSellDataAccess {
     List<VerifiedProduct> findSellableProducts(Collection<String> skus, UUID warehouseId);
 
     /**
-     * Catalog facts for a live model: the cart products, and up to {@code maxOptions} active products with sellable
-     * stock in the warehouse that are not in the cart. Only SKU, name and category are returned.
+     * Authoritative catalog fallback for warehouse-scoped rule suggestions when static SKU rules
+     * have no active stock in the current store/warehouse.
+     */
+    default List<VerifiedProduct> findFallbackSellableProducts(
+            Collection<String> excludedSkus, UUID warehouseId, int limit) {
+        return List.of();
+    }
+
+    /**
+     * Context for a live (catalog-aware) model: cart products with name/category, and up to {@code maxOptions}
+     * active products that have stock in the warehouse and are not in the cart. No price, stock count or customer.
      */
     default CatalogContext findCatalogContext(Collection<String> cartSkus, UUID warehouseId, int maxOptions) {
         return new CatalogContext(List.of(), List.of());
     }
 
     record CatalogContext(List<CatalogEntry> cart, List<CatalogEntry> options) {
+        public CatalogContext {
+            cart = List.copyOf(cart);
+            options = List.copyOf(options);
+        }
     }
 
     record CatalogEntry(String sku, String name, String categoryName) {

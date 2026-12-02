@@ -60,7 +60,8 @@ public class AiCrossSellController {
                 "MemoryCache-5m-TTL",
                 aiCrossSellService.isCircuitBreakerOpen() ? "OPEN" : "CLOSED",
                 2500L,
-                List.of("SMARTPHONE", "LAPTOP", "TELEVISION", "WASHING_MACHINE", "REFRIGERATOR", "AIR_CONDITIONER")
+                List.of("SMARTPHONE", "LAPTOP", "TELEVISION", "WASHING_MACHINE", "REFRIGERATOR", "AIR_CONDITIONER"),
+                aiCrossSellService.providerMode().name()
         );
         return ResponseEntity.ok(status);
     }
@@ -90,8 +91,7 @@ public class AiCrossSellController {
     public ResponseEntity<Map<String, Object>> recordEvent(
             @RequestBody AiEventRequest request,
             Authentication authentication) {
-        int recorded = aiCrossSellService.recordEvent(
-                TrustedActorAccess.actorId(authentication), request);
-        return ResponseEntity.ok(Map.of("status", "RECORDED", "recorded", recorded));
+        String status = aiCrossSellService.recordEvent(TrustedActorAccess.actorId(authentication), request);
+        return ResponseEntity.ok(Map.of("status", status == null ? "UNTRACKED" : status));
     }
 }

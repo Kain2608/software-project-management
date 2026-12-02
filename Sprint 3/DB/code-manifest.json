@@ -80,7 +80,7 @@
     {
       "canonical_path": "backend/src/test/java/com/smartelectronicsupermarket/sms/SmsPostgreSqlIntegrationTest.java",
       "package_path": "code/backend/src/test/java/com/smartelectronicsupermarket/sms/SmsPostgreSqlIntegrationTest.java",
-      "sha256": "c395de7020121577f016a1f1c0d347bdb67206b5b265ef7eb82f972d6eda2ac0"
+      "sha256": "9216b0d26f55b8782cdb5294b6f800cc52f21c8b20ab927ea33c49dac5fa9040"
     },
     {
       "canonical_path": "database/migrations/V006__logistics_and_warranty.sql",
@@ -125,7 +125,7 @@
     {
       "canonical_path": "scripts/package_sprint3_db.py",
       "package_path": "code/scripts/package_sprint3_db.py",
-      "sha256": "456f5d0f71bca150f8ed06753ea29597307aa7ed938f948548162c802cac982d"
+      "sha256": "d5f66fd9c4b0fe91ed143a823f4a82d7339a1ec153be9a7350b035a7f53ec87c"
     },
     {
       "canonical_path": "scripts/validate_environment.py",

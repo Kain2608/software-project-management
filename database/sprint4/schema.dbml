@@ -13,11 +13,15 @@ Table sasms.ai_recommendation_events {
   source text [not null]
   actor_id uuid [not null]
   created_at timestamptz [not null, default: `now()`]
+  recommendation_id uuid
+  issued_source text
   Note: '''
-    CHECK ((event_type = ANY (ARRAY['SHOWN'::text, 'ACCEPTED'::text])))
-    CHECK ((source = ANY (ARRAY['LLM'::text, 'CACHE'::text, 'RULE'::text])))
+    CHECK ((event_type = ANY (ARRAY['ISSUED'::text, 'SHOWN'::text, 'ACCEPTED'::text])))
+    CHECK ((source = ANY (ARRAY['LLM'::text, 'CACHE'::text, 'RULE'::text, 'MOCK'::text])))
+    CHECK (((event_type <> 'ISSUED'::text) OR (recommendation_id IS NOT NULL)))
     CREATE UNIQUE INDEX ai_recommendation_events_pkey ON sasms.ai_recommendation_events USING btree (id)
     CREATE INDEX ix_ai_events_s4_store_date ON sasms.ai_recommendation_events USING btree (store_id, created_at) INCLUDE (event_type)
+    CREATE UNIQUE INDEX ux_ai_events_recommendation_type ON sasms.ai_recommendation_events USING btree (recommendation_id, event_type) WHERE (recommendation_id IS NOT NULL)
   '''
 }
 

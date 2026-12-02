@@ -51,8 +51,7 @@ public class JdbcStoreDashboardDataAccess implements StoreDashboardDataAccess {
             FROM sasms.sales_orders o
             JOIN sasms.sales_order_items i ON i.order_id=o.id
             CROSS JOIN LATERAL (
-              SELECT CASE WHEN r.source IN ('LLM', 'CACHE')
-                           AND r.model_version IN ('gpt-4o-mini-2024-07-18', 'gemini-2.5-flash')
+              SELECT CASE WHEN r.source IN ('LLM', 'CACHE') AND r.model_version LIKE 'mock-%'
                           THEN 'MOCK' ELSE r.source END AS source
               FROM sasms.ai_recommendations r
               WHERE r.recommended_product_id=i.product_id
@@ -63,17 +62,7 @@ public class JdbcStoreDashboardDataAccess implements StoreDashboardDataAccess {
             ) rec
             WHERE o.store_id=CAST(? AS uuid) AND o.status='PAID' AND o.paid_at>=? AND o.paid_at<?
             """;
-    static final String ACCEPTANCE_SQL="""
-            SELECT count(*) FILTER (WHERE e.event_type='SHOWN') shown,
-                   count(*) FILTER (WHERE e.event_type='ACCEPTED') accepted
-            FROM sasms.ai_recommendation_events e
-            WHERE e.store_id=CAST(? AS uuid) AND e.created_at>=? AND e.created_at<?
-            """;
-    /** V009 may not be applied yet on an older database; to_regclass needs no privilege and never throws. */
-    static final String EVENT_STORE_SQL="SELECT to_regclass('sasms.ai_recommendation_events') IS NOT NULL";
     private final JdbcTemplate jdbc;
-    /** Once V009 is seen it stays applied, so the catalog lookup is skipped afterwards. */
-    private volatile boolean eventStorePresent;
     public JdbcStoreDashboardDataAccess(JdbcTemplate jdbc){this.jdbc=jdbc;}
 
     @Override
@@ -117,15 +106,6 @@ public class JdbcStoreDashboardDataAccess implements StoreDashboardDataAccess {
     @Override public AiEffectivenessRecord aiEffectiveness(UUID storeId,Instant from,Instant to){
         return jdbc.queryForObject(AI_SQL,(rs,n)->new AiEffectivenessRecord(rs.getLong("orders"),rs.getLong("items"),
                 rs.getBigDecimal("revenue"),rs.getLong("llm"),rs.getLong("cache"),rs.getLong("rule"),rs.getLong("mock")),
-                storeId,Timestamp.from(from),Timestamp.from(to));
-    }
-    /** Returns null when the event table does not exist yet, so the dashboard shows N/A instead of failing. */
-    @Override public AiAcceptanceRecord aiAcceptance(UUID storeId,Instant from,Instant to){
-        if(!eventStorePresent){
-            if(!Boolean.TRUE.equals(jdbc.queryForObject(EVENT_STORE_SQL,Boolean.class))) return null;
-            eventStorePresent=true;
-        }
-        return jdbc.queryForObject(ACCEPTANCE_SQL,(rs,n)->new AiAcceptanceRecord(rs.getLong("shown"),rs.getLong("accepted")),
                 storeId,Timestamp.from(from),Timestamp.from(to));
     }
     @Override public List<ProductSalesRecord> topProducts(UUID storeId,Instant from,Instant to,int limit){

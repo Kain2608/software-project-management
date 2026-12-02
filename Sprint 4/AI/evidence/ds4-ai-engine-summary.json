@@ -1,20 +1,15 @@
 {
   "task": "S4-03 TSK-04-02 BI Analytics Dashboard (revenue, stock, AI effectiveness)",
   "deliverable": "DS4 Phan mem tang truong Sprint 4 (AI / BI)",
-  "generated_at": "2026-12-02T09:33:51.998617+00:00",
+  "generated_at": "2026-12-02T13:38:59.869627+00:00",
   "full_backend_suite": {
-    "PASS": 379,
+    "PASS": 485,
     "FAIL": 0,
-    "SKIPPED": 18
+    "SKIPPED": 21
   },
   "s4_suites": {
     "ai.AiCrossSellControllerTest": {
-      "PASS": 14,
-      "FAIL": 0,
-      "SKIPPED": 0
-    },
-    "ai.AiEventRecordingTest": {
-      "PASS": 8,
+      "PASS": 16,
       "FAIL": 0,
       "SKIPPED": 0
     },
@@ -23,7 +18,7 @@
       "FAIL": 0,
       "SKIPPED": 1
     },
-    "ai.adapter.GeminiAdapterTest": {
+    "ai.adapter.GeminiLiveAdapterTest": {
       "PASS": 10,
       "FAIL": 0,
       "SKIPPED": 0
@@ -33,18 +28,18 @@
       "FAIL": 0,
       "SKIPPED": 0
     },
-    "ai.service.AiCrossSellCatalogProviderTest": {
-      "PASS": 6,
+    "ai.service.AiCrossSellLiveProviderTest": {
+      "PASS": 8,
       "FAIL": 0,
       "SKIPPED": 0
     },
     "ai.service.AiCrossSellServiceResilienceTest": {
-      "PASS": 5,
+      "PASS": 8,
       "FAIL": 0,
       "SKIPPED": 0
     },
     "ai.service.AiRecommendationRecordingTest": {
-      "PASS": 5,
+      "PASS": 6,
       "FAIL": 0,
       "SKIPPED": 0
     },
@@ -59,24 +54,24 @@
       "SKIPPED": 0
     },
     "reporting.data.JdbcStoreDashboardDataAccessTest": {
-      "PASS": 6,
+      "PASS": 3,
       "FAIL": 0,
       "SKIPPED": 0
     },
     "reporting.service.StoreDashboardServiceTest": {
-      "PASS": 9,
+      "PASS": 10,
       "FAIL": 0,
       "SKIPPED": 0
     }
   },
   "postgresql_reconciliation": {
     "database": {
-      "name": "sasms_ai_recon",
+      "name": "sasms_ai_recon2",
       "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
       "sasms_tables": 42
     },
-    "passed": 44,
-    "total": 44,
+    "passed": 45,
+    "total": 45,
     "failed_checks": []
   },
   "ai_crosssell_regression_benchmark": {
@@ -99,39 +94,77 @@
     "llm_calls_executed": 15,
     "distinct_cache_keys": 15
   },
-  "ai_event_store_v009": {
+  "ai_ledger_v010": {
     "status": "passed",
     "schema": {
-      "version": 9,
+      "version": 10,
       "tables": 42
     },
     "s4_query_acl_assertions": 33,
-    "v009_assertions": 13,
-    "v009_assertion_labels": [
-      "V009 event table is visible to the dashboard existence check",
-      "V009 store/date index is valid and ready",
-      "event table stores no customer column",
-      "runtime role inserts telemetry with the backend column list",
-      "dashboard acceptance query counts only this store (4 SHOWN, 1 ACCEPTED = 25%)",
+    "ledger_assertions": 23,
+    "ledger_assertion_labels": [
+      "V009 event table and V010 ledger functions exist",
+      "V010 unique (recommendation, event type) index is valid and ready",
+      "ledger stores no customer column",
+      "issue returns one recommendation per distinct product",
+      "ACCEPTED before SHOWN is rejected (SQLSTATE SF409)",
+      "repeated SHOWN is idempotent (RECORDED then DUPLICATE)",
+      "repeated ACCEPTED is idempotent (RECORDED then DUPLICATE)",
+      "recommendation issued to another cashier is not found (SQLSTATE P0002)",
+      "recommendation used with another warehouse is not found (SQLSTATE P0002)",
+      "unknown recommendation is not found (SQLSTATE P0002)",
+      "event type outside SHOWN/ACCEPTED rejected (SQLSTATE SF400)",
+      "issue without ai.use in the store is denied (SQLSTATE 42501)",
+      "issue with a warehouse of another store is denied (SQLSTATE 42501)",
+      "issue with an unknown product is rejected (SQLSTATE SF400)",
+      "metrics count SHOWN recommendations and their ACCEPTED (1/3, per source)",
       "rows outside the half-open range are not counted",
-      "event_type outside SHOWN/ACCEPTED rejected (SQLSTATE 23514)",
-      "source outside LLM/CACHE/RULE rejected (SQLSTATE 23514)",
-      "warehouse of another store rejected by composite FK (SQLSTATE 23503)",
-      "unknown product rejected (SQLSTATE 23503)",
-      "runtime role cannot choose id or created_at (SQLSTATE 42501)",
-      "runtime role cannot update telemetry (append-only) (SQLSTATE 42501)",
-      "runtime role cannot delete telemetry (append-only) (SQLSTATE 42501)"
+      "metrics without reports.read are denied (SQLSTATE 42501)",
+      "no store has more ACCEPTED than SHOWN",
+      "runtime role cannot insert ledger rows directly (SQLSTATE 42501)",
+      "runtime role cannot read ledger rows directly (SQLSTATE 42501)",
+      "runtime role cannot update ledger rows (append-only) (SQLSTATE 42501)",
+      "runtime role cannot delete ledger rows (append-only) (SQLSTATE 42501)",
+      "unique index blocks a second ACCEPTED even for the owner"
     ],
     "fixtures_cleaned": true,
-    "started_at_utc": "2026-12-02T05:39:31.048542+00:00",
-    "finished_at_utc": "2026-12-02T05:41:09.546922+00:00",
-    "note": "Run with reduced benchmark parameters (--clients 4 --samples 5) only to exercise the V007->V009 path; these SQL timings are not the official S4-07/D79 figures."
+    "started_at_utc": "2026-12-02T13:31:00.178927+00:00",
+    "finished_at_utc": "2026-12-02T13:33:25.536588+00:00",
+    "benchmark_parameters": "--benchmark --clients 50 --samples 30 (same as sprint4.yml)",
+    "note": "SQL timings exclude HTTP/JWT/LLM; they are not end-to-end SLAs."
   },
+  "ai_ledger_http_local": {
+    "environment": "local only (test IdP, live Gemini free tier, SASMS_FEATURES_AI_INTERACTIONS_ENABLED=true); not Staging",
+    "results": {
+      "ai_status_provider_mode": "LIVE",
+      "cross_sell_source": "AI",
+      "recommendation_ids": 3,
+      "accepted_before_shown": 409,
+      "shown": "RECORDED",
+      "shown_repeat": "DUPLICATE",
+      "accepted": "RECORDED",
+      "accepted_repeat": "DUPLICATE",
+      "unknown_recommendation": 404,
+      "other_user_without_ai_use": 403,
+      "event_without_recommendation_id": "UNTRACKED",
+      "dashboard": {
+        "ai_acceptance_state": "MEASURED",
+        "ai_acceptance_rate": 50.0,
+        "shown": 2,
+        "accepted": 1
+      }
+    }
+  },
+  "known_gaps": [
+    "scripts/provision_staging_e2e.sql grants INSERT/UPDATE/DELETE on ALL sasms tables (and EXECUTE on all sasms functions) to sasms_app; on a database provisioned with it, the V010 'functions only' write path is not enforced by privileges. CI and runtime-roles.sql do not use it."
+  ],
   "not_verified": [
     "validate_ai_sprint34.py in CI (DS4 reconciliation ran manually on PostgreSQL 16.15)",
-    "QA retest of BUG-D73-01 / TC-AI-018 in a browser against Staging with V009",
+    "QA retest of BUG-D73-01 / TC-AI-018 in a browser against Staging with V010",
+    "GitHub Actions run of dev_vu",
     "Dashboard screenshot / browser rendering against a live backend",
-    "Real OpenAI calls (OpenAI stays simulated); live Gemini measured only as a local sequential sample (n=20, free tier)",
+    "OpenAI has no live adapter (mock only, local-demo); live Gemini measured only as a local sequential sample (n=20, free tier)",
+    "Revenue attribution (ai_effectiveness) is an estimate: ai_recommendations has no order/store/session link",
     "Production deployment and PO sign-off"
   ]
 }

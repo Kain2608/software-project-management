@@ -13,12 +13,7 @@ import com.smartelectronicsupermarket.ai.dto.CrossSellCandidate;
 public class OpenAiAdapter implements LlmAdapter {
 
     private static final Logger log = LoggerFactory.getLogger(OpenAiAdapter.class);
-    // Simulated adapter: no network call is made, so the recorded model_version must say so.
-    private static final String MODEL_NAME = "mock-gpt-4o-mini-2024-07-18";
-
-    private final AtomicReference<LlmCallLog> lastCallLog = new AtomicReference<>(
-            new LlmCallLog("OPENAI", MODEL_NAME, 0, 0, 0, true, null)
-    );
+    private static final String MODEL_NAME = "mock-openai-v1";
 
     @Override
     public String getProviderName() {

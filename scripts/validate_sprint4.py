@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Verify V008/V009 and measure real before/after DB plans on an isolated PG16 database.
+"""Verify V008/V009/V010 and measure real before/after DB plans on an isolated PG16 database.
 
 --apply bootstraps an empty database with S0-S3 regression. --benchmark additionally
 requires --apply and an explicitly named sasms_s4_* database. It commits uniquely
 identified synthetic data, measures V007 then V008 on identical data, and removes
-only its own fixtures. V009 (AI POS telemetry) is applied with V008; it adds a table and
-changes none of the benchmarked queries. These are SQL measurements, never HTTP/LLM/Production SLAs.
+only its own fixtures. V009 (AI POS telemetry) and V010 (sasms_bi recommendation ledger functions) are
+applied with V008; they add one table and functions and change none of the benchmarked queries. These are SQL measurements, never HTTP/LLM/Production SLAs.
 """
 from __future__ import annotations
 
@@ -73,10 +73,10 @@ class Sprint4Validator(Validator):
 
     def migration(self):
         command = [sys.executable, str(ROOT/'scripts/migrate_db.py'), '--psql', self.args.psql,
-                   '--target-version', '9']
+                   '--target-version', '10']
         if self.args.dsn:
             command += ['--dsn', self.args.dsn]
-        self.command_run('Apply V008 query indexes and V009 AI telemetry', command)
+        self.command_run('Apply V008 query indexes, V009 AI telemetry and V010 AI ledger', command)
         before = self.snapshot()
         self.command_run('Verify migration checksum and no-op repeat', command)
         if not self.unchanged_since(before):
@@ -273,7 +273,7 @@ ANALYZE sasms.warehouses; ANALYZE sasms.sales_orders; ANALYZE sasms.inventory_mo
         baseline_specs = json.loads(BASELINES.read_text(encoding='utf-8'))['queries']
         sources += [Path(spec['path']) for spec in baseline_specs.values()]
         self.summary['source_sha256'] = {p.as_posix():hashlib.sha256((ROOT/p).read_bytes()).hexdigest() for p in sources}
-        self.summary['scope'] = 'Isolated PostgreSQL16 V008/V009, query equality, ACL/regression; SQL timings do not establish end-to-end SLAs'
+        self.summary['scope'] = 'Isolated PostgreSQL16 V008/V009/V010, query equality, ACL/regression; SQL timings do not establish end-to-end SLAs'
         version,_ = self.run('PostgreSQL16 preflight',sql="SELECT current_setting('server_version_num')::int")
         if not 160000 <= int(version) < 170000:
             raise RuntimeError('PostgreSQL16 required')
@@ -321,15 +321,15 @@ ANALYZE sasms.warehouses; ANALYZE sasms.sales_orders; ANALYZE sasms.inventory_mo
         self.summary['assertions'] = len(re.findall(r'PASS: ',notices))
         if self.summary['assertions'] < 10 or not self.unchanged_since(before):
             raise RuntimeError('Incomplete S4 assertions or leaked test fixtures')
-        _,notices = self.run('V009 AI telemetry table, ACL and dashboard count',
+        _,notices = self.run('V009/V010 AI recommendation ledger, ACL and dashboard metrics',
                              file=ROOT/'database/tests/sprint4/ai_recommendation_events.sql')
         self.summary['ai_event_assertions'] = len(re.findall(r'PASS: ',notices))
-        if self.summary['ai_event_assertions'] < 13 or not self.unchanged_since(before):
-            raise RuntimeError('Incomplete V009 assertions or leaked test fixtures')
+        if self.summary['ai_event_assertions'] < 23 or not self.unchanged_since(before):
+            raise RuntimeError('Incomplete V009/V010 assertions or leaked test fixtures')
         schema,_ = self.run('S4 schema shape',sql="SELECT json_build_object('version',(SELECT max(version) FROM sasms_meta.schema_migrations),'tables',(SELECT count(*) FROM pg_tables WHERE schemaname='sasms'))")
         self.summary['schema'] = json.loads(schema)
-        if self.summary['schema'] != {'version':9,'tables':42}:
-            raise RuntimeError('Expected V009 and 42 business tables')
+        if self.summary['schema'] != {'version':10,'tables':42}:
+            raise RuntimeError('Expected V010 and 42 business tables')
         if any(hashlib.sha256((ROOT/p).read_bytes()).hexdigest() != digest for p,digest in self.summary['source_sha256'].items()):
             raise RuntimeError('Sources changed during validation; rerun with stable files')
         self.summary['status'] = 'passed'
@@ -360,7 +360,7 @@ def main():
     finally:
         validator.save()
     print(f'Sprint4 passed: {validator.summary["assertions"]} + {validator.summary["ai_event_assertions"]} assertions, '
-          'V009, fixture cleanup verified.')
+          'V010, fixture cleanup verified.')
     return 0
 
 

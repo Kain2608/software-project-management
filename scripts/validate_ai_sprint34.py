@@ -10,8 +10,9 @@ What it proves, on an isolated database that already has database/schema.sql + m
     each order line counted once;
   * sasms_app may INSERT into ai_recommendations (and cannot UPDATE it);
   * live-model catalog (Gemini): the cart lookup and the in-stock option list sent to the model;
-  * V009 / BUG-D73-01: POS telemetry written with the exact JdbcAiEventRecorder INSERT as sasms_app is counted
-    by the exact dashboard ACCEPTANCE_SQL (store-scoped, half-open range, ACCEPTED/SHOWN).
+  * V009/V010 / BUG-D73-01: the recommendation ledger is exercised through the same sasms_bi functions the backend
+    calls (issue -> record_event SHOWN/ACCEPTED -> interaction_metrics) as sasms_app: store-scoped, half-open
+    range, duplicates ignored, ACCEPTED counted only for SHOWN recommendations.
 All fixture rows live in one transaction that is ROLLED BACK; nothing persists. Uses only the stdlib + psql.
 
     python scripts/validate_ai_sprint34.py --psql <path-to-psql> --dsn "host=... dbname=sasms_s4_x user=..." \
@@ -37,8 +38,6 @@ SOURCES = [
     JAVA / "ai/data/JdbcAiRecommendationRecorder.java",
     JAVA / "ai/summary/JdbcSpecSummaryDataAccess.java",
 ]
-# Same constant name (INSERT_SQL) as the recommendation recorder, so it is loaded under a distinct key.
-EVENT_SOURCE = JAVA / "ai/data/JdbcAiEventRecorder.java"
 
 
 def java_sql() -> dict[str, str]:
@@ -47,8 +46,6 @@ def java_sql() -> dict[str, str]:
     for path in SOURCES:
         for name, body in pattern.findall(path.read_text(encoding="utf-8")):
             found[name] = body
-    for name, body in pattern.findall(EVENT_SOURCE.read_text(encoding="utf-8")):
-        found["EVENT_" + name] = body
     return found
 
 
@@ -89,6 +86,7 @@ SEED_ACTOR = "00000000-0000-4000-8000-000000000001"
 STORE_A, WH_A = SEED_STORE, SEED_WH
 STORE_B, WH_B = uid("store-b"), uid("wh-b")
 U_CASH_A, U_CASH_B, U_GLOBAL = uid("u-cash-a"), uid("u-cash-b"), uid("u-global")
+U_MGR_A, U_MGR_B = uid("u-mgr-a"), uid("u-mgr-b")
 CAT_PHONE, CAT_ACC = uid("cat-phone"), uid("cat-acc")
 PRODUCTS = {  # key: (sku, name, category, price, active)
     "PHONE": ("DSAI-PHONE", "Dien thoai DSAI", CAT_PHONE, "20000000.00", True),
@@ -133,10 +131,12 @@ def fixture_sql() -> str:
     a("SET search_path = sasms, pg_catalog;")
     a(f"INSERT INTO stores(id,code,name,address) VALUES ('{STORE_B}','DSAI-B','Store B','x');")
     a(f"INSERT INTO warehouses(id,store_id,code,name) VALUES ('{WH_B}','{STORE_B}','DSAI-WH-B','Kho B');")
-    for u, mail in ((U_CASH_A, "cash.a"), (U_CASH_B, "cash.b"), (U_GLOBAL, "global")):
+    for u, mail in ((U_CASH_A, "cash.a"), (U_CASH_B, "cash.b"), (U_GLOBAL, "global"),
+                    (U_MGR_A, "mgr.a"), (U_MGR_B, "mgr.b")):
         a(f"INSERT INTO users(id,email,full_name,is_active) VALUES ('{u}','dsai.{mail}@example.invalid','DSAI {mail}',true);")
     a(f"INSERT INTO user_roles(user_id,role_code,store_id) VALUES ('{U_CASH_A}','CASHIER','{STORE_A}'),"
-      f"('{U_CASH_B}','CASHIER','{STORE_B}'),('{U_GLOBAL}','SALES_STAFF',NULL);")
+      f"('{U_CASH_B}','CASHIER','{STORE_B}'),('{U_GLOBAL}','SALES_STAFF',NULL),"
+      f"('{U_MGR_A}','STORE_MANAGER','{STORE_A}'),('{U_MGR_B}','STORE_MANAGER','{STORE_B}');")
     a(f"INSERT INTO categories(id,name) VALUES ('{CAT_PHONE}','SMARTPHONE'),('{CAT_ACC}','ACCESSORY');")
     for key, (sku, name, cat, price, active) in PRODUCTS.items():
         spec = f"$j${SPEC_JSON}$j$::jsonb" if key == "PHONE" else "'{}'::jsonb"
@@ -221,22 +221,38 @@ def build_script(q: dict[str, str]) -> str:
     add(probe("dash_ai_store_b", bind(q["AI_SQL"], [STORE_B, RANGE_FROM, RANGE_TO])))
     add(probe("dash_summary_store_a", bind(q["SUMMARY_SQL"], [STORE_A, RANGE_FROM, RANGE_TO, STORE_A, STORE_A, RANGE_FROM, RANGE_TO])))
     add(probe("dash_top_store_a", bind(q["PRODUCTS_SQL"], sr + [5])))
-    # --- V009 telemetry: exact recorder INSERT as sasms_app, exact dashboard ACCEPTANCE_SQL ---
-    for event, store, wh, source in EVENTS:
-        add(bind(q["EVENT_INSERT_SQL"], [event, store, wh, PID["CASE"], source, U_CASH_A]).rstrip() + ";\n")
+    # --- V010 ledger: same sasms_bi calls as AiInteractionDataAccess / JdbcStoreDashboardDataAccess ---
+    add(ledger_sql())
     now_from, now_to, later_from, later_to = event_ranges()
-    add(probe("accept_store_a", bind(q["ACCEPTANCE_SQL"], [STORE_A, now_from, now_to])))
-    add(probe("accept_store_b", bind(q["ACCEPTANCE_SQL"], [STORE_B, now_from, now_to])))
-    add(probe("accept_store_a_later", bind(q["ACCEPTANCE_SQL"], [STORE_A, later_from, later_to])))
+    metrics = "SELECT * FROM sasms_bi.interaction_metrics(?,?,?,?) ORDER BY source"
+    add(probe("accept_store_a", bind(metrics, [U_MGR_A, STORE_A, now_from, now_to])))
+    add(probe("accept_store_b", bind(metrics, [U_MGR_B, STORE_B, now_from, now_to])))
+    add(probe("accept_store_a_later", bind(metrics, [U_MGR_A, STORE_A, later_from, later_to])))
     add("RESET ROLE;\nROLLBACK;\n")
     return "".join(out)
 
 
-# POS telemetry (V009): created_at is set by the database (now()); the runtime role cannot choose it.
-EVENTS = [  # (event_type, store, warehouse, source)
-    ("SHOWN", STORE_A, WH_A, "LLM"), ("SHOWN", STORE_A, WH_A, "CACHE"), ("SHOWN", STORE_A, WH_A, "RULE"),
-    ("SHOWN", STORE_A, WH_A, "LLM"), ("ACCEPTED", STORE_A, WH_A, "LLM"), ("SHOWN", STORE_B, WH_B, "LLM"),
+# Ledger events (V010): created_at is set by the database (now()); the runtime role cannot choose it.
+# (cashier, store, warehouse, product key, POS source, events). Store A: 4 SHOWN, 1 ACCEPTED (+1 duplicate).
+EVENTS = [
+    (U_CASH_A, STORE_A, WH_A, "CASE", "AI", ["SHOWN", "SHOWN", "ACCEPTED", "ACCEPTED"]),
+    (U_CASH_A, STORE_A, WH_A, "CHARGER", "AI", ["SHOWN"]),
+    (U_CASH_A, STORE_A, WH_A, "CABLE", "CACHE", ["SHOWN"]),
+    (U_CASH_A, STORE_A, WH_A, "CASE", "RULE_FALLBACK", ["SHOWN"]),
+    (U_CASH_B, STORE_B, WH_B, "CASE", "AI", ["SHOWN"]),
 ]
+
+
+def ledger_sql() -> str:
+    lines = ["DO $$ DECLARE rec uuid; BEGIN"]
+    for actor, store, wh, product, source, events in EVENTS:
+        lines.append(f" SELECT recommendation_id INTO STRICT rec FROM sasms_bi.issue("
+                     f"{lit(actor)}::uuid,{lit(store)}::uuid,{lit(wh)}::uuid,ARRAY[{lit(PID[product])}]::uuid[],{lit(source)});")
+        for event in events:
+            lines.append(f" PERFORM sasms_bi.record_event({lit(actor)}::uuid,{lit(store)}::uuid,{lit(wh)}::uuid,"
+                         f"rec,{lit(event)});")
+    lines.append("END $$;\n")
+    return "\n".join(lines)
 
 
 def event_ranges() -> tuple[str, str, str, str]:
@@ -278,7 +294,7 @@ def main() -> int:
         raise SystemExit(f"refusing to run on database {db['db']!r}; use an isolated sasms_s4_* / sasms_ai_* database")
     q = java_sql()
     wanted = {"WAREHOUSE_IN_STORE_SQL", "PRODUCT_IDS_SQL", "SELLABLE_SQL", "PRODUCT_SQL", "INSERT_SQL",
-              "AI_SQL", "SUMMARY_SQL", "PRODUCTS_SQL", "EVENT_INSERT_SQL", "ACCEPTANCE_SQL",
+              "AI_SQL", "SUMMARY_SQL", "PRODUCTS_SQL",
               "CART_PRODUCTS_SQL", "OPTIONS_SQL"}
     missing = wanted - set(q)
     if missing:
@@ -354,27 +370,30 @@ def main() -> int:
     check("top products by quantity (store A, range)", [["DSAI-CASE", 4], ["DSAI-PHONE", 3], ["DSAI-CHARGER", 1]],
           [[r["sku"], r["quantity"]] for r in top])
 
-    acc_a = j("accept_store_a")[0]
-    check("V009 acceptance store A (recorder INSERT as sasms_app, 4 SHOWN / 1 ACCEPTED)", [4, 1],
-          [acc_a["shown"], acc_a["accepted"]], "same SQL as JdbcAiEventRecorder.INSERT_SQL and ACCEPTANCE_SQL")
-    check("V009 acceptance rate store A = ACCEPTED/SHOWN", 25.0, round(acc_a["accepted"] * 100.0 / acc_a["shown"], 2))
-    acc_b = j("accept_store_b")[0]
-    check("V009 acceptance store B is isolated", [1, 0], [acc_b["shown"], acc_b["accepted"]],
+    acc_rows = j("accept_store_a")
+    shown_a, accepted_a = sum(r["shown"] for r in acc_rows), sum(r["accepted"] for r in acc_rows)
+    check("V010 ledger store A: 4 SHOWN / 1 ACCEPTED (repeats ignored)", [4, 1], [shown_a, accepted_a],
+          "sasms_bi.issue -> record_event as sasms_app; second SHOWN/ACCEPTED of one recommendation is DUPLICATE")
+    check("V010 acceptance rate store A = ACCEPTED/SHOWN", 25.0, round(accepted_a * 100.0 / shown_a, 2))
+    check("V010 ledger store A per source (accepted/shown)", {"AI": [1, 2], "CACHE": [0, 1], "RULE_FALLBACK": [0, 1]},
+          {r["source"]: [r["accepted"], r["shown"]] for r in acc_rows})
+    acc_b = j("accept_store_b")
+    check("V010 ledger store B is isolated", [1, 0],
+          [sum(r["shown"] for r in acc_b), sum(r["accepted"] for r in acc_b)],
           "SHOWN without ACCEPTED; store B events never reach store A")
-    acc_l = j("accept_store_a_later")[0]
-    check("V009 acceptance half-open range excludes events outside it", [0, 0], [acc_l["shown"], acc_l["accepted"]],
-          "SHOWN=0 -> dashboard reports N/A_NO_ACCEPTANCE_EVENTS instead of dividing by zero")
+    check("V010 half-open range excludes events outside it", [], j("accept_store_a_later"),
+          "no SHOWN -> dashboard reports N/A_NO_SHOWN_EVENTS instead of dividing by zero")
 
     passed = sum(c["result"] == "PASS" for c in checks)
     evidence = {
-        "task": "S4-03 TSK-04-02 (also validates S2-08, S3-03 SQL and the V009 acceptance telemetry, BUG-D73-01)",
+        "task": "S4-03 TSK-04-02 (also validates S2-08, S3-03 SQL and the V010 recommendation ledger, BUG-D73-01)",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "database": {"name": db["db"], "server_version": db["ver"], "sasms_tables": int(db["tables"])},
         "method": "SQL extracted from Java sources and run in one transaction that is rolled back; expected values hand-computed from the fixture",
-        "fixture": {"orders": len(ORDERS), "recommendations": len(RECS), "acceptance_events": len(EVENTS), "stores": 2,
+        "fixture": {"orders": len(ORDERS), "recommendations": len(RECS), "acceptance_events": sum(len(e[5]) for e in EVENTS), "stores": 2,
                     "range": [RANGE_FROM, RANGE_TO], "acceptance_range": "now() +/- 1 day (created_at is server-set)"},
         "passed": passed, "total": len(checks), "checks": checks,
-        "not_covered": ["HTTP/JWT layer", "Production data volume", "Real LLM provider calls (adapters are mock)"]
+        "not_covered": ["HTTP/JWT layer", "Production data volume", "Real LLM provider calls (GeminiLiveAdapter is tested against a loopback fake; see GeminiLiveAdapterTest)"]
                        + ([] if db["ver"].startswith("16.") else ["PostgreSQL 16 (this run used a different major version; CI uses 16)"]),
     }
     args.evidence_dir.mkdir(parents=True, exist_ok=True)

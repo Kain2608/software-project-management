@@ -14,17 +14,21 @@ Sinh từ catalog PostgreSQL bằng `scripts/generate_db_artifacts.py`. `schema.
 | `source` | `text` | Không | — | — |
 | `actor_id` | `uuid` | Không | — | FK |
 | `created_at` | `timestamp with time zone` | Không | now() | — |
+| `recommendation_id` | `uuid` | Có | — | — |
+| `issued_source` | `text` | Có | — | — |
 
 ```sql
 FOREIGN KEY (actor_id) REFERENCES sasms.users(id)
-CHECK ((event_type = ANY (ARRAY['SHOWN'::text, 'ACCEPTED'::text])))
+CHECK ((event_type = ANY (ARRAY['ISSUED'::text, 'SHOWN'::text, 'ACCEPTED'::text])))
 PRIMARY KEY (id)
 FOREIGN KEY (product_id) REFERENCES sasms.products(id)
-CHECK ((source = ANY (ARRAY['LLM'::text, 'CACHE'::text, 'RULE'::text])))
+CHECK ((source = ANY (ARRAY['LLM'::text, 'CACHE'::text, 'RULE'::text, 'MOCK'::text])))
 FOREIGN KEY (store_id) REFERENCES sasms.stores(id)
 FOREIGN KEY (warehouse_id, store_id) REFERENCES sasms.warehouses(id, store_id)
+CHECK (((event_type <> 'ISSUED'::text) OR (recommendation_id IS NOT NULL)))
 CREATE UNIQUE INDEX ai_recommendation_events_pkey ON sasms.ai_recommendation_events USING btree (id)
 CREATE INDEX ix_ai_events_s4_store_date ON sasms.ai_recommendation_events USING btree (store_id, created_at) INCLUDE (event_type)
+CREATE UNIQUE INDEX ux_ai_events_recommendation_type ON sasms.ai_recommendation_events USING btree (recommendation_id, event_type) WHERE (recommendation_id IS NOT NULL)
 ```
 
 ## `ai_recommendations`

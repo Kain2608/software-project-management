@@ -17,11 +17,13 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
+import org.springframework.core.env.MapPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Live Gemini adapter against a loopback fake of the generateContent endpoint: no network, no real key. */
-class GeminiAdapterTest {
+class GeminiLiveAdapterTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final String KEY = "test-key-not-real";
     private static final List<CatalogItem> CART = List.of(new CatalogItem("DEMO-TV-55", "Tivi 55 inch", "Tivi"));
@@ -60,9 +62,12 @@ class GeminiAdapterTest {
         server.stop(0);
     }
 
-    private GeminiAdapter live() {
-        return new GeminiAdapter(KEY, "gemini-test-lite", "http://127.0.0.1:" + server.getAddress().getPort(),
-                HttpClient.newHttpClient());
+    private String base() {
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    private GeminiLiveAdapter live() {
+        return new GeminiLiveAdapter(KEY, "gemini-test-lite", base(), 60, HttpClient.newHttpClient());
     }
 
     private static String modelReply(String suggestionsJson) {
@@ -77,12 +82,14 @@ class GeminiAdapterTest {
     void liveCallSendsKeyInHeaderAndConstrainsSkusToInStockOptions() {
         reply = modelReply("[{\"sku\":\"ACC-MNT-VESA\",\"reason\":\"Treo tivi gọn gàng\"},"
                 + "{\"sku\":\"acc-cbl-hdmi21\",\"reason\":\"Kết nối 4K\"}]");
-        GeminiAdapter adapter = live();
+        GeminiLiveAdapter adapter = live();
         assertTrue(adapter.usesCatalog());
+        assertTrue(adapter.isExternalProvider());
 
-        List<CrossSellCandidate> result = adapter.generateCrossSell(CART, OPTIONS, "store");
+        LlmAdapter.CallResult result = adapter.generateCrossSell(CART, OPTIONS, "store");
 
-        assertEquals(List.of("ACC-MNT-VESA", "ACC-CBL-HDMI21"), result.stream().map(CrossSellCandidate::sku).toList());
+        assertEquals(List.of("ACC-MNT-VESA", "ACC-CBL-HDMI21"),
+                result.candidates().stream().map(CrossSellCandidate::sku).toList());
         assertEquals("/v1beta/models/gemini-test-lite:generateContent", requestPath.get());
         assertEquals(KEY, requestKey.get());
         assertFalse(requestBody.get().contains(KEY), "key must never be sent in the body");
@@ -93,8 +100,10 @@ class GeminiAdapterTest {
         assertEquals(List.of("ACC-MNT-VESA", "ACC-CBL-HDMI21", "ACC-CASE-PHONE"), enumSkus);
         assertEquals("application/json", body.path("generationConfig").path("responseMimeType").asString());
         assertFalse(requestBody.get().contains("price"), "no price is sent to the model");
-        var log = adapter.getLastCallLog();
+        var log = result.callLog();
+        assertEquals("GEMINI", log.provider());
         assertEquals("gemini-test-lite", log.modelVersion());
+        assertEquals(adapter.modelVersion(), log.modelVersion(), "service provenance check needs a match");
         assertTrue(log.success());
         assertEquals(210, log.promptTokens());
     }
@@ -104,75 +113,88 @@ class GeminiAdapterTest {
         reply = modelReply("[{\"sku\":\"INVENTED-SKU\",\"reason\":\"bịa\"},{\"sku\":\"DEMO-TV-55\",\"reason\":\"giỏ\"},"
                 + "{\"sku\":\"ACC-MNT-VESA\",\"reason\":\"  \"},{\"sku\":\"ACC-CBL-HDMI21\",\"reason\":\"ok\"},"
                 + "{\"sku\":\"ACC-CBL-HDMI21\",\"reason\":\"lặp\"}]");
-        List<CrossSellCandidate> result = live().generateCrossSell(CART, OPTIONS, "store");
-        assertEquals(List.of(new CrossSellCandidate("ACC-CBL-HDMI21", "ok")), result);
+        var result = live().generateCrossSell(CART, OPTIONS, "store");
+        assertEquals(List.of(new CrossSellCandidate("ACC-CBL-HDMI21", "ok")), result.candidates());
     }
 
     @Test
     void longReasonIsTrimmedAndControlCharactersRemoved() {
         reply = modelReply("[{\"sku\":\"ACC-MNT-VESA\",\"reason\":\"a\\u0007b " + "x".repeat(300) + "\"}]");
-        String reason = live().generateCrossSell(CART, OPTIONS, "store").getFirst().reason();
+        String reason = live().generateCrossSell(CART, OPTIONS, "store").candidates().getFirst().reason();
         assertTrue(reason.startsWith("a b "));
-        assertEquals(GeminiAdapter.MAX_REASON_LENGTH, reason.length());
+        assertEquals(GeminiLiveAdapter.MAX_REASON_LENGTH, reason.length());
     }
 
     @Test
-    void rateLimitAndServerErrorsThrowSoTheServiceFallsBack() {
+    void rateLimitAndServerErrorsThrowWithoutLeakingTheKey() {
         status = 429;
         reply = "{\"error\":{\"message\":\"quota " + KEY + "\"}}";
-        GeminiAdapter adapter = live();
-        var error = assertThrows(GeminiAdapter.GeminiCallException.class,
-                () -> adapter.generateCrossSell(CART, OPTIONS, "store"));
+        var error = assertThrows(GeminiLiveAdapter.GeminiCallException.class,
+                () -> live().generateCrossSell(CART, OPTIONS, "store"));
         assertFalse(error.getMessage().contains(KEY));
-        assertEquals("HTTP_429", adapter.getLastCallLog().errorMessage());
-        assertFalse(adapter.getLastCallLog().success());
+        assertTrue(error.getMessage().contains("HTTP_429"));
     }
 
     @Test
     void malformedModelOutputThrows() {
         reply = "{\"candidates\":[{\"content\":{\"parts\":[{\"text\":\"not json\"}]}}]}";
-        assertThrows(GeminiAdapter.GeminiCallException.class, () -> live().generateCrossSell(CART, OPTIONS, "store"));
+        assertThrows(GeminiLiveAdapter.GeminiCallException.class,
+                () -> live().generateCrossSell(CART, OPTIONS, "store"));
     }
 
     @Test
     void noSellableOptionsSkipsTheModelCall() {
-        assertEquals(List.of(), live().generateCrossSell(CART, List.of(), "store"));
+        var result = live().generateCrossSell(CART, List.of(), "store");
+        assertEquals(List.of(), result.candidates());
+        assertEquals("NO_OPTIONS", result.callLog().errorMessage());
         assertEquals(0, calls.get());
     }
 
     @Test
     void withoutCatalogALiveAdapterNeverGuessesSkus() {
-        assertEquals(List.of(), live().generateCrossSell(List.of("DEMO-TV-55"), "store"));
+        var result = live().generateCrossSell(List.of("DEMO-TV-55"), "store");
+        assertEquals(List.of(), result.candidates());
+        assertFalse(result.callLog().success());
         assertEquals(0, calls.get());
     }
 
     @Test
-    void missingKeyIsUnconfiguredAndNeverCallsTheNetwork() {
-        GeminiAdapter adapter = new GeminiAdapter(" ", "gemini-test-lite",
-                "http://127.0.0.1:" + server.getAddress().getPort(), HttpClient.newHttpClient());
-        assertEquals(GeminiAdapter.Mode.UNCONFIGURED, adapter.mode());
-        assertFalse(adapter.usesCatalog());
-        assertEquals(List.of(), adapter.generateCrossSell(CART, OPTIONS, "store"));
-        assertEquals(GeminiAdapter.UNCONFIGURED_MODEL_NAME, adapter.getLastCallLog().modelVersion());
-        assertEquals(0, calls.get());
+    void perMinuteLimitStopsCallsBeforeTheQuotaIsExhausted() {
+        GeminiLiveAdapter adapter = new GeminiLiveAdapter(KEY, "m", base(), 2, HttpClient.newHttpClient());
+        assertTrue(adapter.tryAcquireCall());
+        assertTrue(adapter.tryAcquireCall());
+        assertFalse(adapter.tryAcquireCall());
+        assertThrows(IllegalStateException.class,
+                () -> new GeminiLiveAdapter(KEY, "m", base(), 0, HttpClient.newHttpClient()));
     }
 
     @Test
-    void plainHttpIsOnlyAllowedOnLoopbackAndModelNameIsValidated() {
+    void plainHttpIsOnlyAllowedOnLoopbackAndInputsAreValidated() {
         assertThrows(IllegalStateException.class,
-                () -> new GeminiAdapter(KEY, "m", "http://example.com", HttpClient.newHttpClient()));
+                () -> new GeminiLiveAdapter(KEY, "m", "http://example.com", 60, HttpClient.newHttpClient()));
         assertThrows(IllegalStateException.class,
-                () -> new GeminiAdapter(KEY, "m", "https://user:pw@example.com", HttpClient.newHttpClient()));
+                () -> new GeminiLiveAdapter(KEY, "m", "https://user:pw@example.com", 60, HttpClient.newHttpClient()));
         assertThrows(IllegalStateException.class,
-                () -> new GeminiAdapter(KEY, "../evil?x=1", "https://example.com", HttpClient.newHttpClient()));
-        assertDoesNotThrow(() -> new GeminiAdapter(KEY, "m", "https://example.com/", HttpClient.newHttpClient()));
+                () -> new GeminiLiveAdapter(KEY, "../evil?x=1", "https://example.com", 60, HttpClient.newHttpClient()));
+        assertThrows(IllegalStateException.class,
+                () -> new GeminiLiveAdapter(" ", "m", "https://example.com", 60, HttpClient.newHttpClient()));
+        assertDoesNotThrow(() -> new GeminiLiveAdapter(KEY, "m", "https://example.com/", 60, HttpClient.newHttpClient()));
     }
 
     @Test
-    void simulatedAdapterKeepsTheMockModelName() {
-        GeminiAdapter adapter = new GeminiAdapter();
-        assertFalse(adapter.usesCatalog());
-        assertFalse(adapter.generateCrossSell(List.of("DEMO-TV-55"), "s").isEmpty());
-        assertEquals("mock-gemini-2.5-flash", adapter.getLastCallLog().modelVersion());
+    void beanExistsOnlyWhenAKeyIsConfigured() {
+        assertFalse(beanPresent(""));
+        assertFalse(beanPresent("   "));
+        assertTrue(beanPresent(KEY));
+    }
+
+    private boolean beanPresent(String key) {
+        try (var context = new AnnotationConfigApplicationContext()) {
+            context.getEnvironment().getPropertySources().addFirst(new MapPropertySource("test",
+                    java.util.Map.of("sasms.ai.gemini.api-key", key, "sasms.ai.gemini.base-url", base())));
+            context.register(GeminiLiveAdapter.class);
+            context.refresh();
+            return context.getBeanProvider(GeminiLiveAdapter.class).getIfAvailable() != null;
+        }
     }
 }

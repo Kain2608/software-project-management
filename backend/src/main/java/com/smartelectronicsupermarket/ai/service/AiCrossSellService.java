@@ -21,16 +21,20 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Service;
 import com.smartelectronicsupermarket.ai.adapter.GeminiAdapter;
+import com.smartelectronicsupermarket.ai.adapter.GeminiLiveAdapter;
 import com.smartelectronicsupermarket.ai.adapter.LlmAdapter;
 import com.smartelectronicsupermarket.ai.adapter.OpenAiAdapter;
 import com.smartelectronicsupermarket.ai.data.AiCrossSellDataAccess;
 import com.smartelectronicsupermarket.ai.data.AiInteractionDataAccess;
+import com.smartelectronicsupermarket.ai.data.AiCrossSellDataAccess.CatalogContext;
+import com.smartelectronicsupermarket.ai.data.AiCrossSellDataAccess.CatalogEntry;
 import com.smartelectronicsupermarket.ai.data.AiCrossSellDataAccess.VerifiedProduct;
-import com.smartelectronicsupermarket.ai.data.AiEventRecorder;
 import com.smartelectronicsupermarket.ai.data.AiRecommendationRecorder;
 import com.smartelectronicsupermarket.ai.dto.CartItemInput;
 import com.smartelectronicsupermarket.ai.dto.AiEventRequest;
@@ -44,7 +48,17 @@ import com.smartelectronicsupermarket.security.authorization.PermissionChecker;
 public class AiCrossSellService {
 
     private static final Logger log = LoggerFactory.getLogger(AiCrossSellService.class);
-    private static final long TIMEOUT_LIMIT_MS = 2500L; // BR-09: 2500ms hard limit
+    /**
+     * BR-09: 2500 ms budget measured from the start of the request. Validation, the catalog read and the model
+     * call share it, so the wait for the model shrinks by the time already spent. Database verification after the
+     * model answer is not inside this budget; it uses indexed queries and is reported in took_ms.
+     */
+    private static final long TIMEOUT_LIMIT_MS = 2500L;
+    /** Upper bound of in-stock options sent to a catalog-aware (live) model. */
+    static final int MAX_CATALOG_OPTIONS = 50;
+
+    /** How suggestions are produced right now; see {@link #providerMode()}. */
+    public enum ProviderMode { LIVE, MOCK, UNCONFIGURED }
     static final String AI_USE_PERMISSION = "ai.use";
 
     /** D52 v2 section 2.1: main devices (serial tracked) by category; everything else is quantity-based. */
@@ -60,8 +74,6 @@ public class AiCrossSellService {
 
     static final String RULES_VERSION = "v1.0";
     private static final int LLM_MAX_CONCURRENT_CALLS = 64;
-    /** Upper bound of in-stock products described to a live model per request (prompt size and cost). */
-    static final int MAX_CATALOG_OPTIONS = 50;
 
     private final AiCircuitBreaker circuitBreaker;
     private final AtomicInteger threadCounter = new AtomicInteger();
@@ -76,7 +88,6 @@ public class AiCrossSellService {
             });
     private static final int MAX_RECORDED_ROWS = 100;
     private volatile AiRecommendationRecorder recorder = AiRecommendationRecorder.NOOP;
-    private volatile AiEventRecorder eventRecorder;
     /** Single writer, bounded queue: audit rows are best effort and must never back-pressure the POS. */
     private final ThreadPoolExecutor recordExecutor = new ThreadPoolExecutor(
             1, 1, 0L, TimeUnit.MILLISECONDS, new java.util.concurrent.ArrayBlockingQueue<>(256), runnable -> {
@@ -84,9 +95,10 @@ public class AiCrossSellService {
                 thread.setDaemon(true);
                 return thread;
             });
-    /** OPENAI or GEMINI. Spring sets it from sasms.ai.provider (default GEMINI); "OPENAI" only applies to
-     *  instances built directly in tests without configureProvider. */
-    private volatile String activeProvider = "OPENAI";
+    private volatile String activeProvider = "OPENAI"; // OPENAI or GEMINI (mock adapters, local-demo only)
+    private volatile GeminiLiveAdapter liveAdapter;
+    private AiInteractionDataAccess interactions;
+    private boolean trackInteractions;
 
     @Autowired
     public AiCrossSellService(
@@ -123,8 +135,39 @@ public class AiCrossSellService {
         this.dataAccess = dataAccess;
     }
 
+    /** Wires the live Gemini adapter when SASMS_AI_GEMINI_API_KEY is set and logs the resulting mode once. */
+    @Autowired
+    void configureLiveAdapter(ObjectProvider<GeminiLiveAdapter> live) {
+        this.liveAdapter = live.getIfAvailable();
+        if (liveAdapter == null) {
+            log.warn("[AiCrossSellService] AI mode {}: SASMS_AI_GEMINI_API_KEY is not set, "
+                    + "POS cross-sell uses rule-based suggestions", providerMode());
+        } else {
+            log.info("[AiCrossSellService] AI mode LIVE: provider={} model={}",
+                    liveAdapter.getProviderName(), liveAdapter.modelVersion());
+        }
+    }
+
+    /** Test seam: same effect as Spring wiring a live adapter. */
+    void useLiveAdapter(GeminiLiveAdapter adapter) {
+        this.liveAdapter = adapter;
+    }
+
+    /**
+     * LIVE: a real model is called (the response source is AI, CACHE, or RULE_FALLBACK when it fails).
+     * MOCK: only local-demo mock adapters exist; they never answer POS requests, only /simulate.
+     * UNCONFIGURED: no adapter at all; POS answers are always RULE_FALLBACK.
+     */
+    public ProviderMode providerMode() {
+        if (liveAdapter != null) {
+            return ProviderMode.LIVE;
+        }
+        return openAiAdapter != null || geminiAdapter != null ? ProviderMode.MOCK : ProviderMode.UNCONFIGURED;
+    }
+
     public CrossSellResult getCrossSellRecommendations(UUID actorId, CrossSellRequest request) {
         long startTime = System.currentTimeMillis();
+        long deadline = startTime + TIMEOUT_LIMIT_MS;
         if (actorId == null) {
             throw new IllegalArgumentException("actorId is required");
         }
@@ -168,20 +211,23 @@ public class AiCrossSellService {
         String source = "RULE_FALLBACK";
         String fallbackReason = "NO_EXTERNAL_PROVIDER";
         List<CrossSellCandidate> candidates;
-        if (cached != null && !cached.isEmpty()) {
-            candidates = cached;
-            source = "CACHE";
-        } else {
-            // Concurrent misses for the same key share one model call (single-flight), then fall back together.
-            LlmOutcome outcome = singleFlight.run(cacheKey,
-                    () -> lead(adapter, cacheKey, cartSkus, storeId, warehouseId),
-                    new LlmOutcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS"), TIMEOUT_LIMIT_MS + 500);
-            if (outcome.candidates() != null && !outcome.candidates().isEmpty()) {
-                candidates = outcome.candidates();
-                source = outcome.fromCache() ? "CACHE" : "AI";
+        boolean cacheCandidatesAfterVerify = false;
+        if (adapter != null && adapter.isExternalProvider()) {
+            String key = "ai:crosssell:v1:" + RULES_VERSION + ":" + adapter.getProviderName()
+                    + ":" + adapter.modelVersion() + ":" + warehouseId + ":" + String.join(",", new TreeSet<>(cartSkus))
+                    + ":vi:" + request.limit();
+            cacheKey = key;
+            List<CrossSellCandidate> cached = cacheManager.get(key);
+            if (cached != null && !cached.isEmpty()) {
+                candidates = cached;
+                source = "CACHE";
+                fallbackReason = "NONE";
             } else {
-                LlmOutcome outcome = singleFlight.run(key, () -> lead(adapter, key, cartSkus, storeId),
-                        new LlmOutcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS"), TIMEOUT_LIMIT_MS + 500);
+                // Followers wait at most until the request deadline (plus scheduling slack), never a fresh 2.5 s.
+                long wait = Math.max(1L, deadline - System.currentTimeMillis()) + 100L;
+                LlmOutcome outcome = singleFlight.run(key,
+                        () -> lead(adapter, key, cartSkus, storeId, warehouseId, deadline),
+                        new LlmOutcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS"), wait);
                 if (outcome.candidates() != null && !outcome.candidates().isEmpty()) {
                     candidates = outcome.candidates();
                     source = outcome.fromCache() ? "CACHE" : "AI";
@@ -223,8 +269,10 @@ public class AiCrossSellService {
 
         long tookMs = System.currentTimeMillis() - startTime;
         // Audit line for D55 section 8 / S2-08 evidence: source, latency, fallback reason; no PII or secrets.
-        log.info("[AI-AUDIT] source={} latency_ms={} suggestions={} fallback_reason={} provider={} breaker={}",
-                source, tookMs, verified.size(), fallbackReason, ("RULE_FALLBACK".equals(source) ? "RULE_FALLBACK" : adapter.getProviderName()), circuitBreaker.state());
+        log.info("[AI-AUDIT] source={} latency_ms={} suggestions={} fallback_reason={} provider={} mode={} breaker={}",
+                source, tookMs, verified.size(), fallbackReason,
+                ("RULE_FALLBACK".equals(source) || adapter == null ? "RULE_FALLBACK" : adapter.getProviderName()),
+                providerMode(), circuitBreaker.state());
         Map<UUID, UUID> issued = Map.of();
         if (trackInteractions && !verified.isEmpty()) {
             try {
@@ -296,9 +344,9 @@ public class AiCrossSellService {
         }
     }
 
-    /** Runs once per key at a time: re-check the cache, ask the breaker, call the model, cache a usable answer. */
-    private LlmOutcome lead(
-            LlmAdapter adapter, String cacheKey, List<String> cartSkus, UUID storeId, UUID warehouseId) {
+    /** Runs once per key at a time: re-check the cache, ask the breaker, call the model. */
+    private LlmOutcome lead(LlmAdapter adapter, String cacheKey, List<String> cartSkus, UUID storeId,
+            UUID warehouseId, long deadline) {
         List<CrossSellCandidate> again = cacheManager.get(cacheKey);
         if (again != null && !again.isEmpty()) {
             return new LlmOutcome(again, "NONE", true);
@@ -307,38 +355,52 @@ public class AiCrossSellService {
             log.warn("[AiCrossSellService] Circuit breaker {} -> Fast fallback to Rule Engine", circuitBreaker.state());
             return new LlmOutcome(null, "CIRCUIT_OPEN");
         }
-        Callable<List<CrossSellCandidate>> call;
+        if (!adapter.tryAcquireCall()) {
+            log.warn("[AiCrossSellService] {} call limit reached -> Rule Engine", adapter.getProviderName());
+            return new LlmOutcome(null, "LLM_QUOTA_GUARD");
+        }
+        Callable<LlmAdapter.CallResult> call;
         if (adapter.usesCatalog()) {
-            // A live model must choose among what this warehouse can sell; read it before starting the timed call.
-            AiCrossSellDataAccess.CatalogContext context =
-                    dataAccess.findCatalogContext(cartSkus, warehouseId, MAX_CATALOG_OPTIONS);
+            // Read the catalog on the request thread; its time counts against the same deadline.
+            CatalogContext context = dataAccess.findCatalogContext(cartSkus, warehouseId, MAX_CATALOG_OPTIONS);
             List<LlmAdapter.CatalogItem> cart = context.cart().stream().map(AiCrossSellService::catalogItem).toList();
-            List<LlmAdapter.CatalogItem> options =
-                    context.options().stream().map(AiCrossSellService::catalogItem).toList();
+            List<LlmAdapter.CatalogItem> options = context.options().stream()
+                    .map(AiCrossSellService::catalogItem).toList();
             call = () -> adapter.generateCrossSell(cart, options, storeId.toString());
         } else {
             call = () -> adapter.generateCrossSell(cartSkus, storeId.toString());
         }
-        LlmOutcome outcome = callLlm(adapter, call);
-        if (outcome.candidates() != null && !outcome.candidates().isEmpty()) {
-            cacheManager.put(cacheKey, outcome.candidates());
-        }
-        return outcome;
+        return callLlm(adapter, call, deadline);
     }
 
-    private LlmAdapter currentAdapter() {
-        return "GEMINI".equalsIgnoreCase(activeProvider) ? geminiAdapter : openAiAdapter;
-    }
-
-    private static LlmAdapter.CatalogItem catalogItem(AiCrossSellDataAccess.CatalogEntry entry) {
+    private static LlmAdapter.CatalogItem catalogItem(CatalogEntry entry) {
         return new LlmAdapter.CatalogItem(entry.sku(), entry.name(), entry.categoryName());
     }
 
-    private LlmOutcome callLlm(LlmAdapter adapter, Callable<List<CrossSellCandidate>> call) {
-        Future<List<CrossSellCandidate>> future = null;
+    private LlmAdapter currentAdapter() {
+        GeminiLiveAdapter live = liveAdapter;
+        if (live != null) {
+            return live;
+        }
+        return "GEMINI".equalsIgnoreCase(activeProvider) ? geminiAdapter : openAiAdapter;
+    }
+
+    private LlmOutcome callLlm(LlmAdapter adapter, Callable<LlmAdapter.CallResult> task, long deadline) {
+        Future<LlmAdapter.CallResult> future = null;
+        long remaining = deadline - System.currentTimeMillis();
+        if (remaining <= 0) {
+            return new LlmOutcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS");
+        }
         try {
-            future = llmExecutor.submit(call);
-            List<CrossSellCandidate> result = future.get(TIMEOUT_LIMIT_MS, TimeUnit.MILLISECONDS);
+            future = llmExecutor.submit(task);
+            LlmAdapter.CallResult call = future.get(remaining, TimeUnit.MILLISECONDS);
+            if (call != null && (!call.callLog().success()
+                    || !adapter.getProviderName().equals(call.callLog().provider())
+                    || !adapter.modelVersion().equals(call.callLog().modelVersion()))) {
+                circuitBreaker.recordFailure();
+                return new LlmOutcome(null, "LLM_PROVENANCE_MISMATCH");
+            }
+            List<CrossSellCandidate> result = call == null ? null : call.candidates();
             circuitBreaker.recordSuccess();
             if (result == null || result.isEmpty()) {
                 return new LlmOutcome(null, "LLM_EMPTY_RESULT");
@@ -347,7 +409,7 @@ public class AiCrossSellService {
         } catch (TimeoutException e) {
             future.cancel(true);
             circuitBreaker.recordFailure();
-            log.warn("[AiCrossSellService] Call to {} timed out after {}ms -> Fallback triggered (BR-09)",
+            log.warn("[AiCrossSellService] Call to {} exceeded the {}ms request budget -> Fallback triggered (BR-09)",
                     adapter.getProviderName(), TIMEOUT_LIMIT_MS);
             return new LlmOutcome(null, "LLM_TIMEOUT_EXCEEDED_2500MS");
         } catch (InterruptedException e) {
@@ -476,28 +538,6 @@ public class AiCrossSellService {
         }
     }
 
-    /**
-     * Provider used by POS cross-sell, from {@code sasms.ai.provider} (env {@code SASMS_AI_PROVIDER}).
-     * Default GEMINI: only {@code SASMS_AI_GEMINI_API_KEY} has to be set. An unknown value stops startup.
-     */
-    @Autowired(required = false)
-    public void configureProvider(@Value("${sasms.ai.provider:GEMINI}") String provider) {
-        String value = provider == null ? "" : provider.strip();
-        if (!"GEMINI".equalsIgnoreCase(value) && !"OPENAI".equalsIgnoreCase(value)) {
-            throw new IllegalStateException("sasms.ai.provider must be OPENAI or GEMINI");
-        }
-        setActiveProvider(value);
-        if (isGeminiWithoutKey()) {
-            log.warn("[AiCrossSellService] AI provider is GEMINI but SASMS_AI_GEMINI_API_KEY is not set: "
-                    + "POS cross-sell will use rule-based suggestions until the key is configured");
-        }
-    }
-
-    /** True when Gemini is the active provider but cannot call the API (no key configured). */
-    public boolean isGeminiWithoutKey() {
-        return "GEMINI".equals(activeProvider) && geminiAdapter != null && geminiAdapter.isUnconfigured();
-    }
-
     public void setActiveProvider(String provider) {
         if ("GEMINI".equalsIgnoreCase(provider) || "OPENAI".equalsIgnoreCase(provider)) {
             this.activeProvider = provider.toUpperCase(Locale.ROOT);
@@ -538,98 +578,32 @@ public class AiCrossSellService {
                 "RULE_FALLBACK", "rules-" + RULES_VERSION, System.currentTimeMillis() - start, 0, 0, true, null));
     }
 
-    /** Wired by Spring. Without it events are rejected rather than reported as RECORDED. */
-    @Autowired(required = false)
-    public void setEventRecorder(AiEventRecorder eventRecorder) {
-        this.eventRecorder = eventRecorder;
-    }
-
     /**
-     * BUG-D73-01 / BR-10: persists POS telemetry (SHOWN / ACCEPTED), one row per suggested product.
-     * Same gate as the suggestion call: ai.use for the store and a warehouse of that store. SKUs must exist.
-     *
-     * @return number of rows written
+     * Records a persistent telemetry event (SHOWN / ACCEPTED) for AI cross-selling traceability (BR-10).
      */
-    public int recordEvent(UUID actorId, AiEventRequest request) {
+    /** Returns UNTRACKED (no recommendation_id: nothing is stored), RECORDED or DUPLICATE. */
+    public String recordEvent(UUID actorId, AiEventRequest request) {
         if (actorId == null) {
             throw new IllegalArgumentException("actorId is required");
         }
         if (request == null || request.eventType() == null || request.eventType().isBlank()) {
-            throw new IllegalArgumentException("event_type is required and cannot be blank");
+            throw new IllegalArgumentException("eventType is required and cannot be blank");
         }
-        String eventType = request.eventType().strip().toUpperCase(Locale.ROOT);
+        if (request.storeId() != null
+                && !permissionChecker.hasPermission(actorId, AI_USE_PERMISSION, request.storeId())) {
+            throw new AiScopeDeniedException("ai.use is not granted for the requested store");
+        }
+        String eventType = request.eventType().trim().toUpperCase();
         if (!"SHOWN".equals(eventType) && !"ACCEPTED".equals(eventType)) {
-            throw new IllegalArgumentException("event_type must be SHOWN or ACCEPTED");
+            throw new IllegalArgumentException("eventType must be SHOWN or ACCEPTED");
         }
+        if (request.recommendationId() == null) return "UNTRACKED";
+        if (!trackInteractions) throw new org.springframework.web.server.ResponseStatusException(
+                org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE, "Interaction ledger unavailable");
         if (request.storeId() == null || request.warehouseId() == null) {
             throw new IllegalArgumentException("store_id and warehouse_id are required");
         }
-        String source = eventSource(request.source());
-        List<String> skus = eventSkus(request);
-        if ("ACCEPTED".equals(eventType) && skus.size() != 1) {
-            throw new IllegalArgumentException("ACCEPTED must name exactly one sku_id");
-        }
-
-        if (!permissionChecker.hasPermission(actorId, AI_USE_PERMISSION, request.storeId())) {
-            throw new AiScopeDeniedException("ai.use is not granted for the requested store");
-        }
-        if (!dataAccess.warehouseBelongsToStore(request.warehouseId(), request.storeId())) {
-            throw new AiScopeDeniedException("warehouse does not belong to the requested store");
-        }
-        Map<String, UUID> products = dataAccess.findProductIdsBySku(skus);
-        List<AiEventRecorder.Row> rows = new ArrayList<>();
-        for (String sku : skus) {
-            UUID productId = products.get(sku);
-            if (productId == null) {
-                throw new AiSkuNotFoundException("SKU not found: " + sku);
-            }
-            rows.add(new AiEventRecorder.Row(eventType, request.storeId(), request.warehouseId(), productId,
-                    source, actorId));
-        }
-
-        AiEventRecorder target = eventRecorder;
-        if (target == null) {
-            throw new IllegalStateException("AI event store is not configured");
-        }
-        target.record(rows);
-        log.info("[AI-EVENT] type={} store={} products={} source={}",
-                eventType, request.storeId(), rows.size(), source);
-        return rows.size();
-    }
-
-    /** Maps the source the POS received (AI / CACHE / RULE_FALLBACK) to the table vocabulary. */
-    static String eventSource(String value) {
-        if (value == null || value.isBlank()) {
-            throw new IllegalArgumentException("source is required");
-        }
-        return switch (value.strip().toUpperCase(Locale.ROOT)) {
-            case "AI", "LLM" -> "LLM";
-            case "CACHE" -> "CACHE";
-            case "RULE_FALLBACK", "RULE" -> "RULE";
-            default -> throw new IllegalArgumentException("source must be AI, CACHE or RULE_FALLBACK");
-        };
-    }
-
-    private static List<String> eventSkus(AiEventRequest request) {
-        List<String> raw = new ArrayList<>();
-        if (request.skuId() != null) {
-            raw.add(request.skuId());
-        }
-        if (request.skuIds() != null) {
-            raw.addAll(request.skuIds());
-        }
-        Set<String> unique = new java.util.LinkedHashSet<>();
-        for (String sku : raw) {
-            if (sku != null && !sku.isBlank()) {
-                unique.add(sku.strip().toUpperCase(Locale.ROOT));
-            }
-        }
-        if (unique.isEmpty()) {
-            throw new IllegalArgumentException("sku_id or sku_ids is required");
-        }
-        if (unique.size() > CrossSellRequest.MAX_LIMIT) {
-            throw new IllegalArgumentException("at most " + CrossSellRequest.MAX_LIMIT + " SKUs per event");
-        }
-        return List.copyOf(unique);
+        return interactions.record(actorId, request.storeId(), request.warehouseId(), request.recommendationId(),
+                eventType);
     }
 }
