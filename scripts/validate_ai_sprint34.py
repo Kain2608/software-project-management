@@ -8,7 +8,10 @@ What it proves, on an isolated database that already has database/schema.sql + m
     ai.use store scope through sasms.has_permission;
   * dashboard AI attribution: PAID-only, half-open range, store isolation, earliest recommendation wins,
     each order line counted once;
-  * sasms_app may INSERT into ai_recommendations (and cannot UPDATE it).
+  * sasms_app may INSERT into ai_recommendations (and cannot UPDATE it);
+  * live-model catalog (Gemini): the cart lookup and the in-stock option list sent to the model;
+  * V009 / BUG-D73-01: POS telemetry written with the exact JdbcAiEventRecorder INSERT as sasms_app is counted
+    by the exact dashboard ACCEPTANCE_SQL (store-scoped, half-open range, ACCEPTED/SHOWN).
 All fixture rows live in one transaction that is ROLLED BACK; nothing persists. Uses only the stdlib + psql.
 
     python scripts/validate_ai_sprint34.py --psql <path-to-psql> --dsn "host=... dbname=sasms_s4_x user=..." \
@@ -23,7 +26,7 @@ import os
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,6 +37,8 @@ SOURCES = [
     JAVA / "ai/data/JdbcAiRecommendationRecorder.java",
     JAVA / "ai/summary/JdbcSpecSummaryDataAccess.java",
 ]
+# Same constant name (INSERT_SQL) as the recommendation recorder, so it is loaded under a distinct key.
+EVENT_SOURCE = JAVA / "ai/data/JdbcAiEventRecorder.java"
 
 
 def java_sql() -> dict[str, str]:
@@ -42,6 +47,8 @@ def java_sql() -> dict[str, str]:
     for path in SOURCES:
         for name, body in pattern.findall(path.read_text(encoding="utf-8")):
             found[name] = body
+    for name, body in pattern.findall(EVENT_SOURCE.read_text(encoding="utf-8")):
+        found["EVENT_" + name] = body
     return found
 
 
@@ -193,6 +200,11 @@ def build_script(q: dict[str, str]) -> str:
     add(probe("sellable_wh_b", bind(q["SELLABLE_SQL"], [WH_B, text_array(sku_list)])))
     add(probe("sellable_injection", bind(q["SELLABLE_SQL"], [WH_A, text_array(inj)])))
     # --- S3-03 product retrieval ---
+    # --- live-model catalog: what Gemini is allowed to choose from ---
+    add(probe("catalog_cart", bind(q["CART_PRODUCTS_SQL"], [text_array([PRODUCTS["PHONE"][0]])])))
+    add(probe("catalog_options_wh_a", bind(q["OPTIONS_SQL"], [text_array([PRODUCTS["PHONE"][0]]), WH_A, 50])))
+    add(probe("catalog_options_wh_a_limit1", bind(q["OPTIONS_SQL"], [text_array([PRODUCTS["PHONE"][0]]), WH_A, 1])))
+    add(probe("catalog_options_wh_b", bind(q["OPTIONS_SQL"], [text_array([PRODUCTS["PHONE"][0]]), WH_B, 50])))
     add(probe("spec_product", bind(q["PRODUCT_SQL"], [PID["PHONE"]])))
     add(probe("spec_product_missing", bind(q["PRODUCT_SQL"], [uid("nope")])))
     # --- recorder INSERT as the runtime role, then it must not be able to UPDATE ---
@@ -209,8 +221,31 @@ def build_script(q: dict[str, str]) -> str:
     add(probe("dash_ai_store_b", bind(q["AI_SQL"], [STORE_B, RANGE_FROM, RANGE_TO])))
     add(probe("dash_summary_store_a", bind(q["SUMMARY_SQL"], [STORE_A, RANGE_FROM, RANGE_TO, STORE_A, STORE_A, RANGE_FROM, RANGE_TO])))
     add(probe("dash_top_store_a", bind(q["PRODUCTS_SQL"], sr + [5])))
+    # --- V009 telemetry: exact recorder INSERT as sasms_app, exact dashboard ACCEPTANCE_SQL ---
+    for event, store, wh, source in EVENTS:
+        add(bind(q["EVENT_INSERT_SQL"], [event, store, wh, PID["CASE"], source, U_CASH_A]).rstrip() + ";\n")
+    now_from, now_to, later_from, later_to = event_ranges()
+    add(probe("accept_store_a", bind(q["ACCEPTANCE_SQL"], [STORE_A, now_from, now_to])))
+    add(probe("accept_store_b", bind(q["ACCEPTANCE_SQL"], [STORE_B, now_from, now_to])))
+    add(probe("accept_store_a_later", bind(q["ACCEPTANCE_SQL"], [STORE_A, later_from, later_to])))
     add("RESET ROLE;\nROLLBACK;\n")
     return "".join(out)
+
+
+# POS telemetry (V009): created_at is set by the database (now()); the runtime role cannot choose it.
+EVENTS = [  # (event_type, store, warehouse, source)
+    ("SHOWN", STORE_A, WH_A, "LLM"), ("SHOWN", STORE_A, WH_A, "CACHE"), ("SHOWN", STORE_A, WH_A, "RULE"),
+    ("SHOWN", STORE_A, WH_A, "LLM"), ("ACCEPTED", STORE_A, WH_A, "LLM"), ("SHOWN", STORE_B, WH_B, "LLM"),
+]
+
+
+def event_ranges() -> tuple[str, str, str, str]:
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+
+    def iso(d):
+        return d.isoformat().replace("+00:00", "Z")
+    return (iso(now - timedelta(days=1)), iso(now + timedelta(days=1)),
+            iso(now + timedelta(days=1)), iso(now + timedelta(days=2)))
 
 
 def run_psql(psql: str, dsn: str | None, script: str) -> tuple[dict[str, str], str]:
@@ -243,7 +278,8 @@ def main() -> int:
         raise SystemExit(f"refusing to run on database {db['db']!r}; use an isolated sasms_s4_* / sasms_ai_* database")
     q = java_sql()
     wanted = {"WAREHOUSE_IN_STORE_SQL", "PRODUCT_IDS_SQL", "SELLABLE_SQL", "PRODUCT_SQL", "INSERT_SQL",
-              "AI_SQL", "SUMMARY_SQL", "PRODUCTS_SQL"}
+              "AI_SQL", "SUMMARY_SQL", "PRODUCTS_SQL", "EVENT_INSERT_SQL", "ACCEPTANCE_SQL",
+              "CART_PRODUCTS_SQL", "OPTIONS_SQL"}
     missing = wanted - set(q)
     if missing:
         raise SystemExit(f"SQL constants not found in Java sources: {sorted(missing)}")
@@ -282,6 +318,15 @@ def main() -> int:
     wb = {r["sku"]: r for r in j("sellable_wh_b")}
     check("warehouse B sees its own stock only", {"DSAI-CASE": 9}, {k: v["available"] for k, v in wb.items()})
     check("SKU injection attempt returns nothing and does not error", [], j("sellable_injection"))
+    cart_rows = j("catalog_cart")
+    check("live-model cart lookup returns SKU, name, category only", [["DSAI-PHONE", "Dien thoai DSAI", "SMARTPHONE"]],
+          [[r["sku"], r["name"], r["category_name"]] for r in cart_rows])
+    check("live-model options: active, in stock in warehouse A, cart excluded", ["DSAI-CASE", "DSAI-CHARGER"],
+          [r["sku"] for r in j("catalog_options_wh_a")], "OFF inactive, CABLE no stock, PHONE in cart")
+    check("live-model options respect LIMIT", ["DSAI-CASE"], [r["sku"] for r in j("catalog_options_wh_a_limit1")])
+    check("live-model options are per warehouse (B)", ["DSAI-CASE"], [r["sku"] for r in j("catalog_options_wh_b")])
+    check("live-model options carry no price or stock columns", [["category_name", "name", "sku"]],
+          [sorted(j("catalog_options_wh_a")[0].keys())])
     spec = j("spec_product")[0]
     check("spec summary retrieval returns brand/category/specs", ["SMARTPHONE", True],
           [spec["category_name"], spec["is_active"]])
@@ -309,15 +354,28 @@ def main() -> int:
     check("top products by quantity (store A, range)", [["DSAI-CASE", 4], ["DSAI-PHONE", 3], ["DSAI-CHARGER", 1]],
           [[r["sku"], r["quantity"]] for r in top])
 
+    acc_a = j("accept_store_a")[0]
+    check("V009 acceptance store A (recorder INSERT as sasms_app, 4 SHOWN / 1 ACCEPTED)", [4, 1],
+          [acc_a["shown"], acc_a["accepted"]], "same SQL as JdbcAiEventRecorder.INSERT_SQL and ACCEPTANCE_SQL")
+    check("V009 acceptance rate store A = ACCEPTED/SHOWN", 25.0, round(acc_a["accepted"] * 100.0 / acc_a["shown"], 2))
+    acc_b = j("accept_store_b")[0]
+    check("V009 acceptance store B is isolated", [1, 0], [acc_b["shown"], acc_b["accepted"]],
+          "SHOWN without ACCEPTED; store B events never reach store A")
+    acc_l = j("accept_store_a_later")[0]
+    check("V009 acceptance half-open range excludes events outside it", [0, 0], [acc_l["shown"], acc_l["accepted"]],
+          "SHOWN=0 -> dashboard reports N/A_NO_ACCEPTANCE_EVENTS instead of dividing by zero")
+
     passed = sum(c["result"] == "PASS" for c in checks)
     evidence = {
-        "task": "S4-03 TSK-04-02 (also validates S2-08 and S3-03 SQL)",
+        "task": "S4-03 TSK-04-02 (also validates S2-08, S3-03 SQL and the V009 acceptance telemetry, BUG-D73-01)",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "database": {"name": db["db"], "server_version": db["ver"], "sasms_tables": int(db["tables"])},
         "method": "SQL extracted from Java sources and run in one transaction that is rolled back; expected values hand-computed from the fixture",
-        "fixture": {"orders": len(ORDERS), "recommendations": len(RECS), "stores": 2, "range": [RANGE_FROM, RANGE_TO]},
+        "fixture": {"orders": len(ORDERS), "recommendations": len(RECS), "acceptance_events": len(EVENTS), "stores": 2,
+                    "range": [RANGE_FROM, RANGE_TO], "acceptance_range": "now() +/- 1 day (created_at is server-set)"},
         "passed": passed, "total": len(checks), "checks": checks,
-        "not_covered": ["PostgreSQL 16 (server used may differ; CI uses 16)", "HTTP/JWT layer", "Production data volume"],
+        "not_covered": ["HTTP/JWT layer", "Production data volume", "Real LLM provider calls (adapters are mock)"]
+                       + ([] if db["ver"].startswith("16.") else ["PostgreSQL 16 (this run used a different major version; CI uses 16)"]),
     }
     args.evidence_dir.mkdir(parents=True, exist_ok=True)
     out = args.evidence_dir / "ds4-ai-dashboard-reconciliation.json"

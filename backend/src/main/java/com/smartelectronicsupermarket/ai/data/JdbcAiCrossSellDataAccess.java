@@ -39,6 +39,31 @@ public class JdbcAiCrossSellDataAccess implements AiCrossSellDataAccess {
             ORDER BY p.sku ASC
             """;
 
+    /** Cart lines described to a live model (no stock condition: the product is already in the cart). */
+    private static final String CART_PRODUCTS_SQL = """
+            SELECT p.sku, p.name, c.name AS category_name
+            FROM sasms.products p
+            JOIN sasms.categories c ON c.id = p.category_id
+            WHERE p.sku = ANY (CAST(? AS text[]))
+            ORDER BY p.sku ASC
+            """;
+
+    /** Products a live model may choose from: active, sellable in this warehouse, not already in the cart. */
+    private static final String OPTIONS_SQL = """
+            SELECT p.sku, p.name, c.name AS category_name
+            FROM sasms.products p
+            JOIN sasms.categories c ON c.id = p.category_id
+            WHERE p.is_active = TRUE
+              AND NOT (p.sku = ANY (CAST(? AS text[])))
+              AND EXISTS (
+                  SELECT 1 FROM sasms.devices d
+                  WHERE d.product_id = p.id AND d.warehouse_id = CAST(? AS uuid)
+                    AND d.status = 'IN_STOCK'
+              )
+            ORDER BY p.sku ASC
+            LIMIT ?
+            """;
+
     private final JdbcTemplate jdbcTemplate;
 
     public JdbcAiCrossSellDataAccess(JdbcTemplate jdbcTemplate) {
@@ -83,6 +108,20 @@ public class JdbcAiCrossSellDataAccess implements AiCrossSellDataAccess {
                         resultSet.getString("category_name")),
                 warehouseId,
                 skuArrayLiteral(skus));
+    }
+
+    @Override
+    public CatalogContext findCatalogContext(Collection<String> cartSkus, UUID warehouseId, int maxOptions) {
+        if (cartSkus == null || cartSkus.isEmpty() || maxOptions < 1) {
+            return new CatalogContext(List.of(), List.of());
+        }
+        String skus = skuArrayLiteral(cartSkus);
+        List<CatalogEntry> cart = jdbcTemplate.query(CART_PRODUCTS_SQL, (rs, n) -> new CatalogEntry(
+                rs.getString("sku"), rs.getString("name"), rs.getString("category_name")), skus);
+        List<CatalogEntry> options = jdbcTemplate.query(OPTIONS_SQL, (rs, n) -> new CatalogEntry(
+                rs.getString("sku"), rs.getString("name"), rs.getString("category_name")),
+                skus, warehouseId, maxOptions);
+        return new CatalogContext(cart, options);
     }
 
     /** Postgres text[] literal; every element is quoted and escaped, so SKUs stay data. */

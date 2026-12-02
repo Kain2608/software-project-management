@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run the existing verified backup/restore drill on an isolated V008 source.
+"""Run the existing verified backup/restore drill on an isolated V009 source.
 
 Retains the private restore database and archive for review. No databases are
 dropped. This is a local logical-restore rehearsal, not a cloud RTO/PITR claim.
@@ -28,8 +28,8 @@ class Sprint4Drill(Drill):
             "SELECT json_build_object('tables',(SELECT count(*) FROM pg_tables WHERE schemaname='sasms'),"
             "'migrations',(SELECT count(*) FROM sasms_meta.schema_migrations),'version',"
             "(SELECT max(version) FROM sasms_meta.schema_migrations));"))
-        if shape != {'tables':41,'migrations':8,'version':8}:
-            raise RuntimeError('Expected 41 tables and V001-V008; validate Sprint4 first')
+        if shape != {'tables':42,'migrations':9,'version':9}:
+            raise RuntimeError('Expected 42 tables and V001-V009; validate Sprint4 first')
         self.summary['postgresql'] = server
         self.summary['source_shape'] = shape
 
@@ -46,7 +46,7 @@ class Sprint4Drill(Drill):
         if hashlib.sha256(source.read_bytes()).hexdigest() != digest:
             raise RuntimeError('Sprint4 drill source changed while running')
         self.summary['source_sha256'][source.relative_to(ROOT).as_posix()] = digest
-        self.summary['scope'] = 'Local isolated V008 logical backup/restore, exact data/catalog/ACL comparison and refusal probes; no cloud/PITR/production RTO claim'
+        self.summary['scope'] = 'Local isolated V009 logical backup/restore, exact data/catalog/ACL comparison and refusal probes; no cloud/PITR/production RTO claim'
 
 
 def main():

@@ -1,25 +1,40 @@
 {
   "task": "S4-03 TSK-04-02 BI Analytics Dashboard (revenue, stock, AI effectiveness)",
   "deliverable": "DS4 Phan mem tang truong Sprint 4 (AI / BI)",
-  "generated_at": "2026-11-21T12:35:58.517652+00:00",
+  "generated_at": "2026-12-02T09:08:53.616773+00:00",
   "full_backend_suite": {
-    "PASS": 333,
+    "PASS": 377,
     "FAIL": 0,
-    "SKIPPED": 16
+    "SKIPPED": 18
   },
   "s4_suites": {
     "ai.AiCrossSellControllerTest": {
-      "PASS": 13,
+      "PASS": 14,
+      "FAIL": 0,
+      "SKIPPED": 0
+    },
+    "ai.AiEventRecordingTest": {
+      "PASS": 8,
       "FAIL": 0,
       "SKIPPED": 0
     },
     "ai.AiSprint2EvidenceTest": {
-      "PASS": 1,
+      "PASS": 0,
+      "FAIL": 0,
+      "SKIPPED": 1
+    },
+    "ai.adapter.GeminiAdapterTest": {
+      "PASS": 10,
       "FAIL": 0,
       "SKIPPED": 0
     },
     "ai.data.JdbcAiRecommendationRecorderTest": {
       "PASS": 1,
+      "FAIL": 0,
+      "SKIPPED": 0
+    },
+    "ai.service.AiCrossSellCatalogProviderTest": {
+      "PASS": 4,
       "FAIL": 0,
       "SKIPPED": 0
     },
@@ -44,24 +59,24 @@
       "SKIPPED": 0
     },
     "reporting.data.JdbcStoreDashboardDataAccessTest": {
-      "PASS": 3,
+      "PASS": 6,
       "FAIL": 0,
       "SKIPPED": 0
     },
     "reporting.service.StoreDashboardServiceTest": {
-      "PASS": 6,
+      "PASS": 9,
       "FAIL": 0,
       "SKIPPED": 0
     }
   },
   "postgresql_reconciliation": {
     "database": {
-      "name": "sasms_s4_ai_tmp",
-      "server_version": "18.7",
-      "sasms_tables": 41
+      "name": "sasms_ai_recon",
+      "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
+      "sasms_tables": 42
     },
-    "passed": 35,
-    "total": 35,
+    "passed": 44,
+    "total": 44,
     "failed_checks": []
   },
   "ai_crosssell_regression_benchmark": {
@@ -84,10 +99,39 @@
     "llm_calls_executed": 15,
     "distinct_cache_keys": 15
   },
+  "ai_event_store_v009": {
+    "status": "passed",
+    "schema": {
+      "version": 9,
+      "tables": 42
+    },
+    "s4_query_acl_assertions": 33,
+    "v009_assertions": 13,
+    "v009_assertion_labels": [
+      "V009 event table is visible to the dashboard existence check",
+      "V009 store/date index is valid and ready",
+      "event table stores no customer column",
+      "runtime role inserts telemetry with the backend column list",
+      "dashboard acceptance query counts only this store (4 SHOWN, 1 ACCEPTED = 25%)",
+      "rows outside the half-open range are not counted",
+      "event_type outside SHOWN/ACCEPTED rejected (SQLSTATE 23514)",
+      "source outside LLM/CACHE/RULE rejected (SQLSTATE 23514)",
+      "warehouse of another store rejected by composite FK (SQLSTATE 23503)",
+      "unknown product rejected (SQLSTATE 23503)",
+      "runtime role cannot choose id or created_at (SQLSTATE 42501)",
+      "runtime role cannot update telemetry (append-only) (SQLSTATE 42501)",
+      "runtime role cannot delete telemetry (append-only) (SQLSTATE 42501)"
+    ],
+    "fixtures_cleaned": true,
+    "started_at_utc": "2026-12-02T05:39:31.048542+00:00",
+    "finished_at_utc": "2026-12-02T05:41:09.546922+00:00",
+    "note": "Run with reduced benchmark parameters (--clients 4 --samples 5) only to exercise the V007->V009 path; these SQL timings are not the official S4-07/D79 figures."
+  },
   "not_verified": [
-    "PostgreSQL 16 (reconciliation ran on PostgreSQL 18.7; the project CI uses 16)",
+    "validate_ai_sprint34.py in CI (DS4 reconciliation ran manually on PostgreSQL 16.15)",
+    "QA retest of BUG-D73-01 / TC-AI-018 in a browser against Staging with V009",
     "Dashboard screenshot / browser rendering against a live backend",
-    "Real OpenAI/Gemini provider calls",
+    "Real OpenAI calls (OpenAI stays simulated); live Gemini measured only as a local sequential sample (n=20, free tier)",
     "Production deployment and PO sign-off"
   ]
 }

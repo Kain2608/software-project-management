@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
   REFRESH_INTERVAL_MS,
+  acceptanceNote,
   aiEffectivenessView,
   dashboardUtcRange,
   dataAgeSeconds,
@@ -76,4 +77,18 @@ test('invalid, impossible, and reversed calendar dates fail closed', () => {
   for (const [from, to] of invalid) {
     assert.equal(dashboardUtcRange(from, to), null, `${from} ... ${to}`)
   }
+})
+
+test('measured acceptance rate is shown with its SHOWN/ACCEPTED explanation', () => {
+  const view = aiEffectivenessView({ ai_acceptance_rate: 37.5, ai_acceptance_state: 'MEASURED' })
+  assert.equal(view.acceptanceLabel, '37.5%')
+  assert.match(view.acceptanceNote, /ACCEPTED/)
+  assert.doesNotMatch(view.acceptanceNote, /N\/A/)
+})
+
+test('each N/A acceptance state explains why, including a database without V009', () => {
+  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_NO_ACCEPTANCE_EVENTS' }).acceptanceNote, /Chưa có gợi ý/)
+  assert.match(aiEffectivenessView({ ai_acceptance_rate: null, ai_acceptance_state: 'N/A_EVENT_STORE_UNAVAILABLE' }).acceptanceNote, /V009/)
+  assert.match(aiEffectivenessView({}).acceptanceNote, /N\/A/)
+  assert.match(acceptanceNote('SOMETHING_NEW'), /N\/A/)
 })

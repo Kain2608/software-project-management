@@ -18,6 +18,20 @@ public interface AiCrossSellDataAccess {
     /** Active products among {@code skus} with sellable stock (> 0) in the warehouse. */
     List<VerifiedProduct> findSellableProducts(Collection<String> skus, UUID warehouseId);
 
+    /**
+     * Catalog facts for a live model: the cart products, and up to {@code maxOptions} active products with sellable
+     * stock in the warehouse that are not in the cart. Only SKU, name and category are returned.
+     */
+    default CatalogContext findCatalogContext(Collection<String> cartSkus, UUID warehouseId, int maxOptions) {
+        return new CatalogContext(List.of(), List.of());
+    }
+
+    record CatalogContext(List<CatalogEntry> cart, List<CatalogEntry> options) {
+    }
+
+    record CatalogEntry(String sku, String name, String categoryName) {
+    }
+
     record VerifiedProduct(
             UUID productId,
             String sku,

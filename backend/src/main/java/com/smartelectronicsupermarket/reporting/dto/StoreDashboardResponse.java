@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.smartelectronicsupermarket.reporting.data.AiAcceptanceRecord;
 import com.smartelectronicsupermarket.reporting.data.AiEffectivenessRecord;
 import com.smartelectronicsupermarket.reporting.data.ProductSalesRecord;
 import com.smartelectronicsupermarket.reporting.data.StoreSummaryRecord;
@@ -45,11 +46,28 @@ public record StoreDashboardResponse(@JsonProperty("store_id") UUID storeId,Inst
                 Map.of("LLM",r.llmItemCount(),"CACHE",r.cacheItemCount(),"RULE",r.ruleItemCount()));
     }
 
+    /** Percent of SHOWN suggestions that were ACCEPTED; null (N/A) when nothing was shown, never a division by zero. */
+    public static BigDecimal acceptanceRate(AiAcceptanceRecord a){
+        AiAcceptanceRecord r=a==null?AiAcceptanceRecord.EMPTY:a;
+        return r.shownCount()>0
+                ?BigDecimal.valueOf(r.acceptedCount()).multiply(BigDecimal.valueOf(100))
+                        .divide(BigDecimal.valueOf(r.shownCount()),2,RoundingMode.HALF_UP)
+                :null;
+    }
+
+    /** MEASURED, N/A_NO_ACCEPTANCE_EVENTS (nothing shown in range) or N/A_EVENT_STORE_UNAVAILABLE (V009 missing). */
+    public static String acceptanceState(AiAcceptanceRecord a){
+        if(a==null) return "N/A_EVENT_STORE_UNAVAILABLE";
+        return acceptanceRate(a)==null?"N/A_NO_ACCEPTANCE_EVENTS":"MEASURED";
+    }
+
     public static StoreDashboardResponse from(UUID store,Instant from,Instant to,StoreSummaryRecord s,
-            List<ProductSalesRecord> p,AiEffectivenessRecord ai){
+            List<ProductSalesRecord> p,AiEffectivenessRecord ai,AiAcceptanceRecord acceptance){
+        BigDecimal rate=acceptanceRate(acceptance);
         return new StoreDashboardResponse(store,from,to,Instant.now(),s.grossPaidRevenue(),s.paidOrderCount(),
                 s.availableDeviceCount(),s.receivedMovementCount(),s.soldMovementCount(),s.returnedMovementCount(),
-                null,"N/A_NO_ACCEPTANCE_EVENTS",p.stream().map(x->new Product(x.productId(),x.sku(),x.name(),x.quantity(),x.amount())).toList(),
+                rate,acceptanceState(acceptance),
+                p.stream().map(x->new Product(x.productId(),x.sku(),x.name(),x.quantity(),x.amount())).toList(),
                 effectiveness(ai,s.grossPaidRevenue()));
     }
 }

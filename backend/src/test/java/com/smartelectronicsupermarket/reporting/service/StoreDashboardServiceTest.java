@@ -20,6 +20,7 @@ class StoreDashboardServiceTest {
         when(permissions.hasPermission(actor,"reports.read",store)).thenReturn(true);
         when(data.summary(store,from,to)).thenReturn(new StoreSummaryRecord(new BigDecimal("1200.00"),2,5,3,2,1));
         when(data.topProducts(store,from,to,5)).thenReturn(List.of());
+        when(data.aiAcceptance(store,from,to)).thenReturn(AiAcceptanceRecord.EMPTY);
         var result=service.load(store,from,to,actor); assertEquals(new BigDecimal("1200.00"),result.grossPaidRevenue());
         assertNull(result.aiAcceptanceRate()); assertEquals("N/A_NO_ACCEPTANCE_EVENTS",result.aiAcceptanceState());
     }
@@ -55,5 +56,32 @@ class StoreDashboardServiceTest {
         when(permissions.hasPermission(actor,"reports.read",store)).thenReturn(false);
         assertThrows(AccessDeniedException.class,()->service.load(store,from,to,actor));
         verify(data,never()).aiEffectiveness(any(),any(),any());
+        verify(data,never()).aiAcceptance(any(),any(),any());
+    }
+    @Test void acceptanceRateComesFromStoredShownAndAcceptedEvents(){
+        when(permissions.hasPermission(actor,"reports.read",store)).thenReturn(true);
+        when(data.summary(store,from,to)).thenReturn(new StoreSummaryRecord(BigDecimal.ZERO,0,0,0,0,0));
+        when(data.topProducts(store,from,to,5)).thenReturn(List.of());
+        when(data.aiAcceptance(store,from,to)).thenReturn(new AiAcceptanceRecord(8,3));
+        var result=service.load(store,from,to,actor);
+        assertEquals(new BigDecimal("37.50"),result.aiAcceptanceRate());
+        assertEquals("MEASURED",result.aiAcceptanceState());
+        verify(data).aiAcceptance(store,from,to);
+    }
+    @Test void noShownEventsIsNotAvailableInsteadOfDividingByZero(){
+        when(permissions.hasPermission(actor,"reports.read",store)).thenReturn(true);
+        when(data.summary(store,from,to)).thenReturn(new StoreSummaryRecord(BigDecimal.ZERO,0,0,0,0,0));
+        when(data.topProducts(store,from,to,5)).thenReturn(List.of());
+        when(data.aiAcceptance(store,from,to)).thenReturn(new AiAcceptanceRecord(0,0));
+        var result=service.load(store,from,to,actor);
+        assertNull(result.aiAcceptanceRate()); assertEquals("N/A_NO_ACCEPTANCE_EVENTS",result.aiAcceptanceState());
+    }
+    @Test void databaseWithoutV009StillLoadsTheDashboardWithAcceptanceNotAvailable(){
+        when(permissions.hasPermission(actor,"reports.read",store)).thenReturn(true);
+        when(data.summary(store,from,to)).thenReturn(new StoreSummaryRecord(BigDecimal.ZERO,0,0,0,0,0));
+        when(data.topProducts(store,from,to,5)).thenReturn(List.of());
+        when(data.aiAcceptance(store,from,to)).thenReturn(null);
+        var result=service.load(store,from,to,actor);
+        assertNull(result.aiAcceptanceRate()); assertEquals("N/A_EVENT_STORE_UNAVAILABLE",result.aiAcceptanceState());
     }
 }

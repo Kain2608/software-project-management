@@ -181,7 +181,7 @@ export default function StoreDashboardPage({ accessToken, storeId }) {
           </ul>
           <p className="dashboard-note">
             Doanh thu có gợi ý AI là ước lượng quy gán, không chứng minh khách hàng đã chấp nhận gợi ý.
-            Dashboard chưa tính được tỷ lệ chấp nhận từ sự kiện SHOWN/ACCEPTED nên hiển thị N/A.
+            {' '}{ai.acceptanceNote}
           </p>
 
           <h3>Sản phẩm bán nhiều</h3>

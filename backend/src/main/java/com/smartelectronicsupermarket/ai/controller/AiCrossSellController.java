@@ -96,8 +96,8 @@ public class AiCrossSellController {
     public ResponseEntity<Map<String, Object>> recordEvent(
             @RequestBody AiEventRequest request,
             Authentication authentication) {
-        aiCrossSellService.recordEvent(
+        int recorded = aiCrossSellService.recordEvent(
                 TrustedActorAccess.actorId(authentication), request);
-        return ResponseEntity.ok(Map.of("status", "RECORDED"));
+        return ResponseEntity.ok(Map.of("status", "RECORDED", "recorded", recorded));
     }
 }

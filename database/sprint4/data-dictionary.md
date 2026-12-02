@@ -2,6 +2,31 @@
 
 Sinh từ catalog PostgreSQL bằng `scripts/generate_db_artifacts.py`. `schema.sql` + `database/migrations/*.sql` là nguồn thực thi. Mọi khóa ngoại dùng NO ACTION mặc định; không xóa dây chuyền chứng từ. Các CHECK, index và cột sinh được ghi dưới từng bảng.
 
+## `ai_recommendation_events`
+
+| Cột | Kiểu PostgreSQL | NULL | Mặc định / cột sinh | Khóa |
+|---|---|---|---|---|
+| `id` | `uuid` | Không | gen_random_uuid() | PK |
+| `event_type` | `text` | Không | — | — |
+| `store_id` | `uuid` | Không | — | FK |
+| `warehouse_id` | `uuid` | Không | — | FK |
+| `product_id` | `uuid` | Không | — | FK |
+| `source` | `text` | Không | — | — |
+| `actor_id` | `uuid` | Không | — | FK |
+| `created_at` | `timestamp with time zone` | Không | now() | — |
+
+```sql
+FOREIGN KEY (actor_id) REFERENCES sasms.users(id)
+CHECK ((event_type = ANY (ARRAY['SHOWN'::text, 'ACCEPTED'::text])))
+PRIMARY KEY (id)
+FOREIGN KEY (product_id) REFERENCES sasms.products(id)
+CHECK ((source = ANY (ARRAY['LLM'::text, 'CACHE'::text, 'RULE'::text])))
+FOREIGN KEY (store_id) REFERENCES sasms.stores(id)
+FOREIGN KEY (warehouse_id, store_id) REFERENCES sasms.warehouses(id, store_id)
+CREATE UNIQUE INDEX ai_recommendation_events_pkey ON sasms.ai_recommendation_events USING btree (id)
+CREATE INDEX ix_ai_events_s4_store_date ON sasms.ai_recommendation_events USING btree (store_id, created_at) INCLUDE (event_type)
+```
+
 ## `ai_recommendations`
 
 | Cột | Kiểu PostgreSQL | NULL | Mặc định / cột sinh | Khóa |

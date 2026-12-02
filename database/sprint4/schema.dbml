@@ -1,7 +1,24 @@
 // Generated from PostgreSQL catalogs; do not edit by hand.
 Project SASMS {
   database_type: 'PostgreSQL'
-  Note: 'Sprint 4 upgraded schema, 41 business tables; migration history excluded. SQL controls CHECKs, partial indexes, NULLS NOT DISTINCT, generated columns, triggers and routines.'
+  Note: 'Sprint 4 upgraded schema, 42 business tables; migration history excluded. SQL controls CHECKs, partial indexes, NULLS NOT DISTINCT, generated columns, triggers and routines.'
+}
+
+Table sasms.ai_recommendation_events {
+  id uuid [not null, pk, default: `gen_random_uuid()`]
+  event_type text [not null]
+  store_id uuid [not null]
+  warehouse_id uuid [not null]
+  product_id uuid [not null]
+  source text [not null]
+  actor_id uuid [not null]
+  created_at timestamptz [not null, default: `now()`]
+  Note: '''
+    CHECK ((event_type = ANY (ARRAY['SHOWN'::text, 'ACCEPTED'::text])))
+    CHECK ((source = ANY (ARRAY['LLM'::text, 'CACHE'::text, 'RULE'::text])))
+    CREATE UNIQUE INDEX ai_recommendation_events_pkey ON sasms.ai_recommendation_events USING btree (id)
+    CREATE INDEX ix_ai_events_s4_store_date ON sasms.ai_recommendation_events USING btree (store_id, created_at) INCLUDE (event_type)
+  '''
 }
 
 Table sasms.ai_recommendations {
@@ -807,6 +824,10 @@ Table sasms.warranty_policies {
   '''
 }
 
+Ref ai_recommendation_events_actor_id_fkey: sasms.ai_recommendation_events.actor_id > sasms.users.id
+Ref ai_recommendation_events_product_id_fkey: sasms.ai_recommendation_events.product_id > sasms.products.id
+Ref ai_recommendation_events_store_id_fkey: sasms.ai_recommendation_events.store_id > sasms.stores.id
+Ref ai_recommendation_events_warehouse_id_store_id_fkey: sasms.ai_recommendation_events.(warehouse_id, store_id) > sasms.warehouses.(id, store_id)
 Ref ai_recommendations_recommended_product_id_fkey: sasms.ai_recommendations.recommended_product_id > sasms.products.id
 Ref ai_recommendations_source_product_id_fkey: sasms.ai_recommendations.source_product_id > sasms.products.id
 Ref audit_logs_actor_id_fkey: sasms.audit_logs.actor_id > sasms.users.id

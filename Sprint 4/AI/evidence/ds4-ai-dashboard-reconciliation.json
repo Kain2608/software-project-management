@@ -1,23 +1,25 @@
 {
-  "task": "S4-03 TSK-04-02 (also validates S2-08 and S3-03 SQL)",
-  "generated_at": "2026-11-21T12:35:53.138452+00:00",
+  "task": "S4-03 TSK-04-02 (also validates S2-08, S3-03 SQL and the V009 acceptance telemetry, BUG-D73-01)",
+  "generated_at": "2026-12-02T09:07:24.425438+00:00",
   "database": {
-    "name": "sasms_s4_ai_tmp",
-    "server_version": "18.7",
-    "sasms_tables": 41
+    "name": "sasms_ai_recon",
+    "server_version": "16.15 (Debian 16.15-1.pgdg13+2)",
+    "sasms_tables": 42
   },
   "method": "SQL extracted from Java sources and run in one transaction that is rolled back; expected values hand-computed from the fixture",
   "fixture": {
     "orders": 7,
     "recommendations": 8,
+    "acceptance_events": 6,
     "stores": 2,
     "range": [
       "2026-11-01T00:00:00Z",
       "2026-12-01T00:00:00Z"
-    ]
+    ],
+    "acceptance_range": "now() +/- 1 day (created_at is server-set)"
   },
-  "passed": 35,
-  "total": 35,
+  "passed": 44,
+  "total": 44,
   "checks": [
     {
       "check": "has_permission ai.use: cash_a @ store_a",
@@ -172,6 +174,79 @@
       "check": "SKU injection attempt returns nothing and does not error",
       "expected": [],
       "actual": [],
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "check": "live-model cart lookup returns SKU, name, category only",
+      "expected": [
+        [
+          "DSAI-PHONE",
+          "Dien thoai DSAI",
+          "SMARTPHONE"
+        ]
+      ],
+      "actual": [
+        [
+          "DSAI-PHONE",
+          "Dien thoai DSAI",
+          "SMARTPHONE"
+        ]
+      ],
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "check": "live-model options: active, in stock in warehouse A, cart excluded",
+      "expected": [
+        "DSAI-CASE",
+        "DSAI-CHARGER"
+      ],
+      "actual": [
+        "DSAI-CASE",
+        "DSAI-CHARGER"
+      ],
+      "result": "PASS",
+      "note": "OFF inactive, CABLE no stock, PHONE in cart"
+    },
+    {
+      "check": "live-model options respect LIMIT",
+      "expected": [
+        "DSAI-CASE"
+      ],
+      "actual": [
+        "DSAI-CASE"
+      ],
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "check": "live-model options are per warehouse (B)",
+      "expected": [
+        "DSAI-CASE"
+      ],
+      "actual": [
+        "DSAI-CASE"
+      ],
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "check": "live-model options carry no price or stock columns",
+      "expected": [
+        [
+          "category_name",
+          "name",
+          "sku"
+        ]
+      ],
+      "actual": [
+        [
+          "category_name",
+          "name",
+          "sku"
+        ]
+      ],
       "result": "PASS",
       "note": ""
     },
@@ -343,11 +418,57 @@
       ],
       "result": "PASS",
       "note": ""
+    },
+    {
+      "check": "V009 acceptance store A (recorder INSERT as sasms_app, 4 SHOWN / 1 ACCEPTED)",
+      "expected": [
+        4,
+        1
+      ],
+      "actual": [
+        4,
+        1
+      ],
+      "result": "PASS",
+      "note": "same SQL as JdbcAiEventRecorder.INSERT_SQL and ACCEPTANCE_SQL"
+    },
+    {
+      "check": "V009 acceptance rate store A = ACCEPTED/SHOWN",
+      "expected": 25.0,
+      "actual": 25.0,
+      "result": "PASS",
+      "note": ""
+    },
+    {
+      "check": "V009 acceptance store B is isolated",
+      "expected": [
+        1,
+        0
+      ],
+      "actual": [
+        1,
+        0
+      ],
+      "result": "PASS",
+      "note": "SHOWN without ACCEPTED; store B events never reach store A"
+    },
+    {
+      "check": "V009 acceptance half-open range excludes events outside it",
+      "expected": [
+        0,
+        0
+      ],
+      "actual": [
+        0,
+        0
+      ],
+      "result": "PASS",
+      "note": "SHOWN=0 -> dashboard reports N/A_NO_ACCEPTANCE_EVENTS instead of dividing by zero"
     }
   ],
   "not_covered": [
-    "PostgreSQL 16 (server used may differ; CI uses 16)",
     "HTTP/JWT layer",
-    "Production data volume"
+    "Production data volume",
+    "Real LLM provider calls (adapters are mock)"
   ]
 }
