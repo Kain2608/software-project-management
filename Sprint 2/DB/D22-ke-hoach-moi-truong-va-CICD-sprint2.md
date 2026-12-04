@@ -58,3 +58,16 @@ Theo workbook, S2-12 cần **log GitHub Actions deploy Staging thành công**. R
 Mục tiêu RPO/RTO và lịch backup tiếp tục theo D22 tiền Sprint, chờ chủ hệ thống chốt. Không còn dùng số “restore < 10 giây” từ bản cũ vì không có phép đo Staging tương ứng. Lỗi DDL đang áp dụng phải rollback transaction; sau commit xử lý bằng thay đổi đã review và đối soát, không xóa schema/dữ liệu nghiệp vụ để thử lại.
 
 Các CLI/readiness probes lưu ngày13/11 là bằng chứng lịch sử theo hash riêng. Lượt mới kiểm fail propagation ngay trong validator và bổ sung catalog41 bảng, raw/case/Luhn, lease/PENDING, vai trò BA; không coi probe cũ là run hosted hoặc source mới.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

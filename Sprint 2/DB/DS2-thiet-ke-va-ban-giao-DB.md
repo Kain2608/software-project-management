@@ -6,11 +6,11 @@ Trần Trung Kiên — Architect / DBA, rà soát tài liệu **20/11/2026** tr�
 
 | Chủ trì / nguồn | Hợp đồng áp dụng cho DB |
 |---|---|
-| Huy — [D34 FRS](../../Sprint%200/BA/D34_FRS_V2_SASMS.docx), [D35](../../Sprint%200/BA/D35_Quy_tac_Serial_IMEI_SASMS.docx) | Chín vai trò, Serial raw/case/128, multi-IMEI/Luhn; POS10m/ONLINE30m và PENDING |
+| Huy — [D34 FRS](../../Sprint%200/BA/D34%20%C4%90%E1%BA%B7c%20t%E1%BA%A3%20y%C3%AAu%20c%E1%BA%A7u%20ch%E1%BB%A9c%20n%C4%83ng%20FRS_V2.docx), [D35](../../Sprint%200/BA/D35%20Quy%20t%E1%BA%AFc%20%C4%91%E1%BB%8Bnh%20d%E1%BA%A1ng%20Serial-IMEI%20theo%20t%E1%BB%ABng%20h%C3%A3ng.docx) | Chín vai trò, Serial raw/case/128, multi-IMEI/Luhn; POS10m/ONLINE30m và PENDING |
 | Thái — [Fullstack S1](../../Sprint%201/Fullstack/TV4/SPRINT1_IMPLEMENTATION_REPORT.md), [S2 mục 19–20](../Fullstack/TV4/SPRINT2_IMPLEMENTATION_REPORT.md), [AI POS](../Fullstack/TV4/S2-09_AI_POS_FRONTEND_INTEGRATION.md) | Đã có order/cash/receipt, QR SVG và hardening payment sau PR #34; báo cáo PostgreSQL + MockMvc không thay browser E2E và các tình huống trong bảng bàn giao dưới đây |
 | Vũ — [D55](../../Sprint%200/AI/D55-thiet-ke-ai-prompt-rag-cache-fallback.md), [DS1](../../Sprint%201/AI/DS1-phan-mem-tang-truong-ai-sprint1.md), [D52](../AI/D52-hop-dong-tich-hop-ai-pos-sprint2.md) | Product/giá/tồn thật, không PII; cache cross-sell5m, kiểm kho, không suy tương thích phụ kiện |
 | Phát — [D71](../../Sprint%201/Tester/D71_Bo_Test_Case_Kho_QR_SASMS_v1.2.docx), [D75](../../Sprint%201/Tester/D75_Bao_cao_kiem_thu_Sprint_1_SASMS.docx), [D76](../Tester/D76_Bao_Cao_Kiem_Thu_Sprint_2.docx), [D79](../Tester/D79_Bao_Cao_Kiem_Thu_Hieu_Nang_Va_Tai_AI.docx), [D80 Sprint 1–2](../Tester/D80_So_loi_Bug_Log_SASMS_Sprint_1_2.docx) | Unique/checksum/rollback/concurrency; retest đúng SHA và timestamp thực tế, không lấy test DB đóng bug hoặc thay QA/load |
-| An — D21/D22, workbook, [D122 dự thảo](../../Sprint%201/BA/D122_Sprint_Review_Retrospective_1_SASMS_DU_THAO.docx) | Tách kiểm kỹ thuật khỏi PR/merge, Staging, baseline và nghiệm thu |
+| An — D21/D22, workbook, [D122 Sprint Review](../../Sprint%201/BA/D122_Sprint_Review_Retrospective_1_SASMS.docx) | Tách kiểm kỹ thuật khỏi PR/merge, Staging, baseline và nghiệm thu |
 
 ## Mô hình và nâng cấp
 
@@ -67,3 +67,16 @@ PUBLIC/reader không gọi hàm ghi mới; app dùng LOGIN thuộc sasms_app, kh
 [Validator](../../scripts/validate_sprint2.py) chạy regression S0/S1 tại V002 trước nâng cấp, retry legacy, checksum/no-op, SQL/ACL/D34/D35 và hai kết nối POS commit/rollback. [Summary](../../database/evidence/sprint2/summary.json)/[log](../../database/evidence/sprint2/validation.log) ghi kết quả thật/hash. Trên DB đã nâng cấp, regression S1 cần DB riêng; không dùng test uppercase V002 đánh giá V003.
 
 Lịch sử Git chứng minh nguồn đã merge qua PR #29 DB (`06423f0`), PR #33 TV4 (`4f5df6f`) và PR #34 hardening POS/QR (`6544a00`); merge không thay review/nghiệm thu. Test DB không thay video/browser POS, HTTP qua mạng thật, D76/D79/load, Staging hoặc chữ ký PO. NFR-01 đo QR p95 <1 giây từ decode thành công đến hiển thị, không gồm lấy nét, 100 lượt Chrome mobile/Wi-Fi ổn định; NFR-02 đo POS p95 <2 giây từ xác nhận nội bộ đến phản hồi PAID/xuất kho, loại thời gian nhập liệu/chờ gateway ngoài; AI p95 <3 giây dưới 50 request đồng thời theo NFR-03. Readiness vẫn NOT_DEPLOYED đến khi có deploy thật và người sở hữu xác nhận.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

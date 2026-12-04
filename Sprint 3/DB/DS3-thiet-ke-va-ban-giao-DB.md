@@ -42,3 +42,16 @@ Chỉ group `sasms_sms_worker` gọi claim/finish; `sasms_app` không có quyề
 [Validator](../../scripts/validate_sprint3.py) dựng regression trước nâng cấp, kiểm checksum/noop, chạy SQL rollback và ba ca hai kết nối: tranh lịch technician, kích hoạt cùng thiết bị, claim cùng event. So snapshot trước/sau và dọn đúng UUID fixture. Fixture concurrency tạo trạng thái PAID bằng owner để cô lập bài toán đồng thời; không chứng minh thanh toán HTTP/provider. [Evidence DB](../../database/evidence/sprint3/summary.json) chứa kết quả và source hash thực tế; [D81](D81-bao-cao-ra-soat-bao-mat.md) chứa kiểm quyền/JWT và các phần còn chờ.
 
 Fullstack cần nối API/Web, QR parser `SASMS:DEVICE:<uuid>` hiện có tới `activate_warranty`, trả trạng thái SMS riêng với bảo hành, và kiểm scope ở các đường đọc. QA cần lưu demo/browser, thử provider sandbox, nhận SMS thật và kiểm lỗi/kết quả chưa rõ. PM/PO đánh giá M5 sau khi đủ bằng chứng này.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

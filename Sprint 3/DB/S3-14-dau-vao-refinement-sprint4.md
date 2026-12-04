@@ -13,3 +13,16 @@ Ngày soạn **21/11/2026**; Kiên hỗ trợ, Huy chủ trì cập nhật D31 v
 Sáu tiêu chí DoR trong workbook được rà như sau: cấu trúc story và ít nhất ba AC đã có trong D31; INVEST cần Huy/nhóm xác nhận; mockup/API và schema trả hàng/BI chưa chốt; điểm trên là kế hoạch mô phỏng đã có, chưa là biên bản Poker mới; còn phụ thuộc Web/API, provider SMS, Staging và các mục D81. Chưa đủ căn cứ đánh dấu toàn bộ US-12…16 đạt DoR.
 
 Đề xuất người xử lý: Huy chốt chính sách/AC; Thái nối API/UI và callback; Kiên review migration/query/ACL; Phát giữ test và bằng chứng lỗi; An điều phối provider, môi trường và quyết định nhận scope. Hạn thực tế cần nhóm chốt khi lên kế hoạch mới, không hồi tố hạn trong workbook.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

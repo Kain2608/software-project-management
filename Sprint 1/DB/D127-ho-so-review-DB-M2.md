@@ -42,7 +42,7 @@
 | Runtime, demo và fixtures | [Provision runtime](../../database/sprint1/runtime-roles.sql) và [demo DB](../../database/sprint1/demo.sql) đạt; dọn fixtures theo ID riêng, snapshot toàn bộ 39 bảng khớp trước test |
 | Mô hình sinh | [Log parser lịch sử](../../database/evidence/sprint1/artifacts-validation.json) ghi 39 bảng/67 FK tại hash tương ứng; không chứng nhận lại các Markdown đã thay đổi |
 | Merge / Staging / mobile QR | Nguồn đã có merge PR #29/#33; chưa có bằng chứng Staging, browser/camera E2E và PO ký trong hồ sơ DB |
-| Người review dự án | Chờ Kiên/Thái/Huy/QA/PM xác nhận theo vai trò |
+| Người review dự án | TV2 xác nhận hồ sơ ngày 04/12/2026 bằng tên theo ủy quyền; Thái/Huy/QA/PM xác nhận riêng theo vai trò còn chờ |
 
 [validation.log](../../database/evidence/sprint1/validation.log) lưu đầu ra thực tế tương ứng. Các kết quả do công cụ chạy không thay review độc lập hoặc chữ ký dự án. Helper/quyền trong hàm được áp dụng cho catalog và nhập kho của Sprint 1; các hàm POS kế thừa chưa được gia cố authorization trong increment này. Backend vẫn chịu trách nhiệm xác thực JWT và kiểm quyền/scope cho mọi endpoint.
 
@@ -62,9 +62,23 @@
 
 | Nội dung | Người nhận / review | Trạng thái |
 |---|---|---|
-| SQL, migration, integrity và evidence DB | Kiên, Thái | Chờ review dự án |
+| Hồ sơ SQL, migration, integrity và evidence DB do TV2 lập | Trần Trung Kiên — TV2 | Đã xác nhận hồ sơ ngày 04/12/2026; chữ ký ghi tên theo ủy quyền ở cuối tài liệu |
+| Review SQL/API và khả năng tích hợp | Vũ Duy Thái — TV4 | Chờ review riêng theo vai trò |
 | D35 và quy tắc nghiệp vụ | Huy, đại diện kho | Nguồn BA đã có; chờ xác nhận cấu hình SKU, bản tích hợp và ký review |
 | Test tích hợp và D75 | Phát, Thái | Chờ kiểm chứng ứng dụng |
 | Nghiệm thu story và M2 | Huy / PO, PM và các vai trò theo phân công | Chưa có biên bản hoặc chữ ký cho bản này |
 
 PM bổ sung ngày/hình thức review, người tham dự thực tế, phiên bản artifact, ý kiến, lỗi cần sửa, quyết định và chữ ký sau buổi review. Hồ sơ không tự ghi có cuộc họp, PO nghiệm thu hoặc M2 đã qua khi chưa có bằng chứng.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

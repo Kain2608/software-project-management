@@ -1,6 +1,6 @@
 # D54 — Bảo mật và phân quyền DB
 
-Trần Trung Kiên — Architect / DBA; đối chiếu tài liệu **20/11/2026** theo [D34 FRS BA](../BA/D34_FRS_V2_SASMS.docx), FR-01 và “Tác nhân và quyền được chốt”. SQL S0 là snapshot lịch sử; hiện hành bổ sung qua V001/V004/[V005](../../database/migrations/V005__frs_business_roles.sql). Lượt sửa văn bản này không bổ sung kết quả kiểm thử hoặc chữ ký phê duyệt.
+Trần Trung Kiên — Architect / DBA; đối chiếu tài liệu **20/11/2026** theo [D34 FRS BA](../BA/D34%20%C4%90%E1%BA%B7c%20t%E1%BA%A3%20y%C3%AAu%20c%E1%BA%A7u%20ch%E1%BB%A9c%20n%C4%83ng%20FRS_V2.docx), FR-01 và “Tác nhân và quyền được chốt”. SQL S0 là snapshot lịch sử; hiện hành bổ sung qua V001/V004/[V005](../../database/migrations/V005__frs_business_roles.sql). Lượt sửa văn bản này không bổ sung kết quả kiểm thử hoặc chữ ký phê duyệt.
 
 ## Chín vai trò nghiệp vụ
 
@@ -70,3 +70,16 @@ Không ghi password/hash, access token, secret, số thẻ hoặc toàn bộ pay
 | Khôi phục DB phát sinh gửi lặp | Tắt worker, đối soát payment/outbox trước mở lại | Diễn tập restore ở môi trường cô lập và ghi kết quả |
 
 Các kiểm thử DB thực hiện được nằm trong bộ D57 và log chạy thật. Các hàng liên quan API, provider, mã hóa hạ tầng, MFA, RLS, restore Prod hoặc scope nhiều cửa hàng là tiêu chí bàn giao cho đội triển khai, chưa được xác nhận chỉ bằng schema/seed.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

@@ -1,56 +1,53 @@
-# Sprint 4 — DB / Architect, Trần Trung Kiên
+# Sprint 4 — TV2 / DB, Trần Trung Kiên
 
-Nhánh thực hiện: **`DB`**.  
-Kỳ kế hoạch: **08/11/2026 – 20/11/2026 (Tuần 10–11)**.  
-Chủ đề Sprint 4: **CRM, Dashboard, E2E, Tối ưu và Go-Live**.  
-Phạm vi nghiệp vụ: **US-12 (Should), US-13, US-14, US-15, US-16**. Cam kết: 24 điểm Must, 5 điểm Should.  
-Cột mốc quyết định: **Quality Gate M6 — Full System Go-Live & Handover (20/11/2026)**.
+**Dự án:** SASMS — Nhóm 5. **Nhánh:** DB. **Ngày bổ sung hồ sơ:** 04/12/2026 (UTC+7).
+Kỳ kế hoạch Sprint 4: 08/11–20/11/2026; mốc M6 theo kế hoạch: 20/11/2026.
 
----
+**Trạng thái hiện hành: bàn giao hồ sơ DB giai đoạn 1 có điều kiện — NO-GO Production**, theo [D94 của PM](../PM/D94_Bien_Ban_Go_No_Go_SASMS.docx). Hồ sơ DB không thay thế retest QA, UAT hoặc quyết định Go-Live.
 
-## 1. Đầu việc chính do Trần Trung Kiên (Architect / DBA) phụ trách
+## 1. Hồ sơ cần đọc để rà soát TV2
 
-Căn cứ bảng phân công chính thức tại [inputs/phan-cong-sprint-4.csv](inputs/phan-cong-sprint-4.csv), Kiên phụ trách chính **6 đầu việc**, tổng cộng **116 giờ**:
+- [Danh mục bàn giao và xác nhận TV2](TV2-danh-muc-ban-giao-va-xac-nhan.md): 18 đầu việc chính từ Tiền Sprint đến Sprint 4, liên kết đầu ra và trạng thái bàn giao; phụ lục cho D95.
+- [D131 — Hồ sơ DB cho M6](D131-ho-so-review-DB-M6.md): bảng DoD đã đính chính P1/P2, UAT, Cloud và phạm vi kết quả SQL.
+- [Review kỹ thuật TV4 của TV2](TV4-S4-REVIEW-APPROVAL-KIEN.md): phiên bản đã đính chính credential, quyền staging, lease, restore và phạm vi Hypercare.
+- [D95 — Biên bản bàn giao](../Test/D95_Bien_Ban_Ban_Giao_He_Thong_SASMS.docx): có xác nhận cung cấp hồ sơ DB của TV2; bên nhận và các phần toàn hệ thống vẫn chờ xác nhận.
 
-| Mã việc | Công việc | Hạn nộp | Giờ | Tài liệu đầu ra | Minh chứng kỹ thuật đã hoàn thành |
-|---|---|---|---|---|---|
-| **S4-04** | TSK-04-03 Tối ưu truy vấn tổng hợp báo cáo kho Serial/IMEI | 12/11/2026 | 20h | [DS4 — Thiết kế và bàn giao DB](DS4-thiet-ke-va-ban-giao-DB.md) | V008 partial indexes; đo đạc benchmark thực tế trên 100.000 thiết bị / 50.000 đơn hàng: truy vấn `bi_summary` giảm từ 342.39ms xuống **1.86ms** (giảm 184 lần); `inventory_stock` đạt **3.28ms** |
-| **S4-07** | TSK-04-06 Tối ưu độ trễ quét QR < 1 giây và AI < 3 giây | 16/11/2026 | 24h | [DS4 — Thiết kế và bàn giao DB](DS4-thiet-ke-va-ban-giao-DB.md) | Index `ix_devices_s4_sellable`: truy vấn quét QR đạt **0.93ms** (< 1s); kiểm tra tồn khả dụng phục vụ AI đạt **0.25ms** (< 3s) |
-| **S4-13** | Hoàn tất rà soát bảo mật và xử lý lỗ hổng | 16/11/2026 | 12h | [D81 — Báo cáo rà soát bảo mật](D81-bao-cao-ra-soat-bao-mat.md) | Quét phụ thuộc Backend (OSV-Scanner) 91 packages: **0 CVE**; Frontend (NPM Audit): **0 lỗ hổng**; Secret scan 300 files: **0 secret** |
-| **S4-08** | TSK-04-07 Thiết lập CI/CD và deploy cloud AWS / Vercel | 18/11/2026 | 20h | [D91 — Kế hoạch Cutover và Rollback](D91-ke-hoach-cutover-va-rollback.md) | Pipeline [.github/workflows/sprint4.yml](../../.github/workflows/sprint4.yml) & [sprint4-cloud.yml](../../.github/workflows/sprint4-cloud.yml); bộ điều khiển triển khai [infra/sprint4/release.py](../../infra/sprint4/release.py) |
-| **S4-14** | Hoàn thiện Release Plan, Cutover và Rollback; diễn tập khôi phục | 17/11/2026 | 24h | [D90 — Kế hoạch phát hành](D90-ke-hoach-phat-hanh.md)<br>[D91 — Kế hoạch Cutover và Rollback](D91-ke-hoach-cutover-va-rollback.md) | Diễn tập sao lưu logic và khôi phục cô lập đạt **34/34 checks** thành công; bảo toàn 100% dữ liệu, schema, ACL và quyền `sasms_app` |
-| **S4-17** | Tài liệu vận hành (Runbook), quy trình sao lưu và bảo trì | 19/11/2026 | 16h | [D101 — Tài liệu vận hành, sao lưu và bảo trì](D101-tai-lieu-van-hanh-sao-luu-va-bao-tri.md) | Runbook quy định tần suất backup PITR (RPO 15 phút, RTO 4 giờ), quy trình bảo trì vacuum/analyze, giám sát kết nối và xử lý sự cố Production |
+## 2. Đối chiếu 6 đầu việc chính Sprint 4
 
----
+Căn cứ [bảng phân công gốc](inputs/phan-cong-sprint-4.csv): 6 đầu việc, **116 giờ kế hoạch**. Giờ kế hoạch không phải timesheet xác nhận thực tế.
 
-## 2. Đầu việc Kiên tham gia hỗ trợ
+| Mã việc | Nội dung / giờ kế hoạch | Tài liệu đầu ra và phạm vi bằng chứng |
+|---|---|---|
+| S4-04 | Tối ưu truy vấn tổng hợp kho Serial/IMEI — 20h | [DS4](DS4-thiet-ke-va-ban-giao-DB.md); snapshot benchmark V008 ngày 21/11 |
+| S4-07 | Tối ưu độ trễ QR/AI — 24h | [DS4](DS4-thiet-ke-va-ban-giao-DB.md); số đo SQL, chưa chứng minh SLA toàn luồng |
+| S4-13 | Rà soát bảo mật — 12h | [D81](D81-bao-cao-ra-soat-bao-mat.md); kết quả quét giới hạn, còn điểm mở provisioning/credential |
+| S4-08 | CI/CD và kế hoạch deploy AWS/Vercel — 20h | [D91](D91-ke-hoach-cutover-va-rollback.md), [release controller](../../infra/sprint4/release.py), [workflow kiểm chứng](../../.github/workflows/sprint4.yml), [workflow cloud](../../.github/workflows/sprint4-cloud.yml); chưa xác nhận Production đã triển khai |
+| S4-14 | Release Plan, Cutover/Rollback, diễn tập restore — 24h | [D90](D90-ke-hoach-phat-hanh.md), [D91](D91-ke-hoach-cutover-va-rollback.md); diễn tập logical restore local |
+| S4-17 | Runbook, backup, bảo trì — 16h | [D101](D101-tai-lieu-van-hanh-sao-luu-va-bao-tri.md); cấu hình Cloud/PITR là kế hoạch, cần xác minh khi triển khai |
 
-Kiên hỗ trợ 4 đầu việc chuyên môn theo bảng phân công:
+TV2 hỗ trợ S4-03 (BI/AI), S4-06 (sửa lỗi), S4-11 (hiệu năng) và S4-18 (bàn giao). Việc cung cấp truy vấn, evidence và runbook không thay thế xác nhận đóng lỗi của QA hoặc biên bản tiếp nhận của bên nhận.
 
-| Mã việc | Công việc | Người làm chính | Đóng góp chuyên môn của Kiên |
-|---|---|---|---|
-| **S4-03** | TSK-04-02 BI Analytics Dashboard doanh thu, kho, hiệu quả AI | Nguyễn Tiến Vũ (Data / AI Lead) | Cung cấp index `ix_sales_orders_s4_paid_store_date` và `ix_movements_s4_warehouse_date` giúp làm mới dashboard < 1 phút |
-| **S4-06** | TSK-04-05 Sửa toàn bộ lỗi P1/P2 phát hiện trong kiểm thử | Vũ Duy Thái (Fullstack Lead) | Tối ưu hóa câu lệnh SQL và mapping JDBC trong Backend; loại bỏ triệt để xung đột khóa và timeout |
-| **S4-11** | Báo cáo kiểm thử hiệu năng (QR < 1s, POS < 2s, AI < 3s) và tải | Phạm Đại Phát (QA Lead) | Cung cấp số liệu đo đạc benchmark thực nghiệm với 50 client đồng thời, đạt p95 < 5ms mức CSDL |
-| **S4-18** | Lập biên bản bàn giao hệ thống (mã nguồn, tài khoản, tài liệu) | Phạm Đại Phát (QA Lead) | Cung cấp danh mục bàn giao CSDL, tài khoản ứng dụng `sasms_app`, migration scripts và runbook vận hành |
+## 3. Phiên bản và bằng chứng
 
----
+| Phạm vi | Phiên bản / thời điểm | Nguồn |
+|---|---|---|
+| Benchmark DB lịch sử | V008 / 41 bảng; 21/11/2026 | [summary.json](../../database/evidence/sprint4/summary.json) |
+| Security snapshot | 21/11/2026; application dependencies và limited source scan | [security summary](evidence/security/summary.json) |
+| Restore DB lịch sử | V008 / 41 bảng; 34 checks; restore 1,811 giây | [restore summary](evidence/restore/environment-summary.json) |
+| Mã nguồn hiện hành đối chiếu | Baseline c89a573; V001–V010; 42 bảng theo evidence 02/12 | [migrations](../../database/migrations), [event-store validation](../AI/evidence/ds4-ai-event-store-validation.json) |
+| Bổ sung kỹ thuật local | PostgreSQL 16.15; V010; 23 ledger assertions và 34 restore checks | [event-store validation](../AI/evidence/ds4-ai-event-store-validation.json) |
+| Đối soát Dashboard local | 45/45, ngày 02/12/2026 | [reconciliation](../AI/evidence/ds4-ai-dashboard-reconciliation.json) |
 
-## 3. Bộ hồ sơ bàn giao Sprint 4
+Các evidence trên được lưu từ trước. Đợt ngày 04/12 đối chiếu và bổ sung tài liệu, không ghi nhận một lượt chạy lại kiểm thử. Snapshot V008 không được đổi nhãn thành kết quả V010. Kết quả local không thay QA browser retest hoặc UAT.
 
-1. **Tài liệu kỹ thuật & vận hành:**
-   - [DS4 — Thiết kế và bàn giao DB](DS4-thiet-ke-va-ban-giao-DB.md): Báo cáo tối ưu hóa CSDL V008, kết quả đo lường benchmark và hợp đồng API.
-   - [D81 — Báo cáo rà soát bảo mật](D81-bao-cao-ra-soat-bao-mat.md): Kết quả quét an ninh phụ thuộc, mã nguồn và cấu hình phân quyền.
-   - [D90 — Kế hoạch phát hành (Release Plan)](D90-ke-hoach-phat-hanh.md): Kế hoạch và các điều kiện sẵn sàng Go-Live Production.
-   - [D91 — Kế hoạch chuyển đổi Go-Live (Cutover) và quay lui (Rollback)](D91-ke-hoach-cutover-va-rollback.md): Kịch bản chuyển đổi dữ liệu và biên bản diễn tập phục hồi CSDL.
-   - [D101 — Tài liệu vận hành (Runbook), sao lưu và bảo trì](D101-tai-lieu-van-hanh-sao-luu-va-bao-tri.md): Hướng dẫn vận hành hệ thống, quy trình backup/restore và giám sát Production.
-   - [D131 — Hồ sơ DB cho Quality Gate M6](D131-ho-so-review-DB-M6.md): Hồ sơ kỹ thuật phục vụ Cổng kiểm soát chất lượng cuối cùng M6 (20/11/2026).
-2. **Minh chứng kỹ thuật thực nghiệm (Evidence):**
-   - [evidence/security/summary.json](evidence/security/summary.json): Kết quả quét OSV-Scanner, NPM Audit và Secret Scan.
-   - [evidence/restore/environment-summary.json](evidence/restore/environment-summary.json): Biên bản chạy diễn tập sao lưu và phục hồi CSDL (34 checks pass).
-   - [../../database/evidence/sprint4/summary.json](../../database/evidence/sprint4/summary.json): Kết quả đo đạc benchmark trước và sau tối ưu V008 với 50 clients đồng thời.
-3. **Mã nguồn và hạ tầng Cloud:**
-   - [../../database/migrations/V008__sprint4_query_optimization.sql](../../database/migrations/V008__sprint4_query_optimization.sql): Migration tối ưu hóa chỉ mục CSDL.
-   - [../../infra/sprint4/release.py](../../infra/sprint4/release.py): Bộ công cụ tự động hóa triển khai Production AWS / Vercel.
-   - [../../.github/workflows/sprint4.yml](../../.github/workflows/sprint4.yml) & [sprint4-cloud.yml](../../.github/workflows/sprint4-cloud.yml): Pipeline CI/CD phát hành tự động.
+## 4. Các phần còn chờ
+
+TV2 cần xác minh khắc phục quyền staging quá rộng của provision_staging_e2e.sql và luân chuyển credential từng công khai; xem [D81](D81-bao-cao-ra-soat-bao-mat.md). QA cần chốt D78/D80/D79; PO và các bên cần thực thi, ký D83; PM/Sponsor cần quyết định D94 mới trước khi kích hoạt phát hành. Danh sách chi tiết nằm trong [D131](D131-ho-so-review-DB-M6.md).
+
+## 5. Xác nhận hồ sơ TV2
+
+- **Người lập / phụ trách:** Trần Trung Kiên — TV2, Architect / DBA.
+- **Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên.**
+- **Ngày:** 04/12/2026 (UTC+7).
+- Xác nhận phạm vi tài liệu DB; các bên tiếp nhận, QA/PO/PM/Sponsor xác nhận riêng.
 

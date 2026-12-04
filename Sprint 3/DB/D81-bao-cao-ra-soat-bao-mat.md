@@ -1,6 +1,6 @@
 # D81 — Rà soát bảo mật giai đoạn 1, Sprint 3
 
-Phần bàn giao S3-11 của **Trần Trung Kiên — Architect / DBA**, hỗ trợ Phạm Đại Phát. Ngày thực hiện: **21/11/2026** (Asia/Bangkok); hạn kế hoạch trong workbook: 06/11/2026. Đây là kết quả kỹ thuật trên mã nguồn và kiểm thử local, chưa có chữ ký Kiên/QA/PM, kiểm thử xâm nhập Staging hay xác nhận cổng M5.
+Phần bàn giao S3-11 của **Trần Trung Kiên — Architect / DBA**, hỗ trợ Phạm Đại Phát. Ngày thực hiện: **21/11/2026** (Asia/Bangkok); hạn kế hoạch trong workbook: 06/11/2026. Đây là kết quả kỹ thuật trên mã nguồn và kiểm thử local. TV2 xác nhận hồ sơ ngày **04/12/2026** bằng tên theo ủy quyền ở cuối tài liệu; review của QA/PM, kiểm thử xâm nhập Staging và xác nhận cổng M5 còn chờ.
 
 ## Phạm vi và bằng chứng
 
@@ -66,3 +66,16 @@ Hồ sơ S3-11 đã có danh sách phát hiện, hai sửa đổi và kết qu�
 ## Căn cứ công khai
 
 Tham khảo ngày 21/11/2026: [OWASP REST Security — HTTPS, JWT và kiểm soát truy cập](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html), [Spring Security Resource Server JWT — thuật toán và validator](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html), [mã nguồn JwtTimestampValidator 7.1.x — mặc định cho phép thiếu exp](https://github.com/spring-projects/spring-security/blob/7.1.x/oauth2/oauth2-jose/src/main/java/org/springframework/security/oauth2/jwt/JwtTimestampValidator.java). Áp dụng các hướng dẫn này để rà soát các kiểm soát cụ thể; chưa là chứng nhận tuân thủ OWASP đầy đủ.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

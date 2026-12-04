@@ -34,6 +34,10 @@ Khi chỉnh sửa hoặc tạo mới bất kỳ tài liệu nào, toàn nhóm ph
 
 ---
 
+**Bổ sung hồ sơ của TV2 ngày 04/12/2026 (không thay biên bản rà soát hoặc phê duyệt của PM):** Hạng mục P1 về D131 DB đã được đính chính trong [D131 phần DB](../DB/D131-ho-so-review-DB-M6.md): giữ **NO-GO Production**, chờ QA xác nhận P1/P2/E2E và chờ PO/người dùng/Sponsor thực thi, ký UAT. TV2 đã bổ sung [danh mục 18 đầu việc và xác nhận hồ sơ](../DB/TV2-danh-muc-ban-giao-va-xac-nhan.md), phần ký TV2/phụ lục DB trong [D95](../Test/D95_Bien_Ban_Ban_Giao_He_Thong_SASMS.docx), đồng thời tách snapshot V008/41 bảng khỏi bằng chứng local V010/42 bảng ngày 02/12. Hai hạng mục P0 về provisioning/credential và xác nhận Staging an toàn vẫn cần bằng chứng khắc phục; không được coi việc bổ sung tài liệu là đã đóng các hạng mục này.
+
+---
+
 ## 2. Vũ Duy Thái (`TV4` — Senior Fullstack Developer Lead)
 
 | Ưu tiên | Hạng mục cần sửa / bổ sung | File / Vị trí liên quan | Tiêu chí hoàn thành (DoD) |
