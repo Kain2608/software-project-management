@@ -6,13 +6,13 @@
 | Phiên bản | 1.1 — giữ mô hình S0, cập nhật đối chiếu nguồn và trạng thái quyết định |
 | Ngày thực hiện | Lập 07/11/2026; rà soát tài liệu 20/11/2026; không hồi tố vào kỳ Sprint 0 (12–25/09/2026) |
 | Nền tảng | PostgreSQL 16, schema `sasms`, UTF-8, `timestamptz` |
-| Phê duyệt | Chờ Kiên, BA Huy và Sponsor review/ký; chưa phải baseline được duyệt |
+| Phê duyệt | TV2 xác nhận hồ sơ ngày 04/12/2026 bằng tên theo ủy quyền; BA Huy/Sponsor review và phê duyệt baseline còn chờ |
 
 ## 1. Căn cứ và giới hạn
 
 Nguồn: [D05](../PM/D05.docx) mục 1 và tiêu chí Serial unique/100.000 thiết bị; [D06](../PM/D06.docx) mục 2–3; [D20](../PM/D20.docx) mục 8.1 về nhập kho → chọn Serial → checkout → SOLD. Bảng phân công người dùng cung cấp, sheet “Theo người” dòng 19–21 và “Tài liệu và minh chứng” dòng 20/26, yêu cầu ERD, SQL/DBML, log PostgreSQL 16 và test ràng buộc.
 
-Tài liệu [D34 FRS_V2](../BA/D34_FRS_V2_SASMS.docx) và [D35 Quy tắc Serial/IMEI](../BA/D35_Quy_tac_Serial_IMEI_SASMS.docx) của BA Nguyễn Quang Huy đã có trong repo. Bộ 37 bảng dưới đây là nền dữ liệu để đối chiếu các nhóm thực thể của D34; sự hiện diện của bảng chưa chứng minh đã đáp ứng mọi trường dữ liệu, workflow hoặc tiêu chí nghiệm thu. Các quyết định Fullstack cần đối chiếu với D34/D35 và phần DB hiện hành tại [D53 Sổ đăng ký quyết định](../Fullstack/TV4/docs/sprint0/d53/D53_DECISION_REGISTER.md) và [hồ sơ review M1](D126-ho-so-review-M1.md).
+Tài liệu [D34 FRS_V2](../BA/D34%20%C4%90%E1%BA%B7c%20t%E1%BA%A3%20y%C3%AAu%20c%E1%BA%A7u%20ch%E1%BB%A9c%20n%C4%83ng%20FRS_V2.docx) và [D35 Quy tắc Serial/IMEI](../BA/D35%20Quy%20t%E1%BA%AFc%20%C4%91%E1%BB%8Bnh%20d%E1%BA%A1ng%20Serial-IMEI%20theo%20t%E1%BB%ABng%20h%C3%A3ng.docx) của BA Nguyễn Quang Huy đã có trong repo. Bộ 37 bảng dưới đây là nền dữ liệu để đối chiếu các nhóm thực thể của D34; sự hiện diện của bảng chưa chứng minh đã đáp ứng mọi trường dữ liệu, workflow hoặc tiêu chí nghiệm thu. Các quyết định Fullstack cần đối chiếu với D34/D35 và phần DB hiện hành tại [D53 Sổ đăng ký quyết định](../Fullstack/TV4/docs/sprint0/d53/D53_DECISION_REGISTER.md) và [hồ sơ review M1](D126-ho-so-review-M1.md).
 
 Các liên kết BA dạng `_SASMS` trên là nguồn truy vết cụ thể của hợp đồng DB. Repo còn có D34/D36/D41/D42/D43 tên tiếng Việt với mapping mở rộng 25 Use Case, trong khi bộ trước có 15 Use Case; BR/NFR cốt lõi không thay đổi. BA cần công bố bản chuẩn và đối chiếu mapping mới; hồ sơ DB không tự xác nhận bộ nào đã được ký hoặc đổi mã truy vết cũ.
 
@@ -112,3 +112,16 @@ Schema initial chạy nguyên tử và từ chối nếu đã có `sasms`. Khôn
 ## 7. Điểm chờ phê duyệt
 
 Huy đối chiếu DB-A01–09 với D34/D35 đã có, chốt phần giá/thuế, phạm vi hàng không Serial và mapping Use Case còn khác phiên bản. Thái review hợp đồng API/transaction và xác thực tiền; Kiên review khóa/chỉ mục/bảo mật. PM/Sponsor duyệt phạm vi và baseline. [Hồ sơ M1](D126-ho-so-review-M1.md) lưu checklist và ô ký đang chờ; việc cập nhật tài liệu ngày 20/11 không thay kết quả kiểm thử hoặc chữ ký cũ.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

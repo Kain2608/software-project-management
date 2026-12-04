@@ -161,6 +161,20 @@ Ngưỡng trên cần hiệu chỉnh bằng số đo, chưa phải alert đang v
 | Backup/restore an toàn và log diễn tập đang lưu | 41 kiểm tra đạt ngày 17/11 trên DB thử 41 bảng/5 migration; đối chiếu summary/log và hash nguồn; chưa suy thành PITR hoặc SLA Prod |
 | Host/domain/secret, branch protection và CD vào Staging/Prod | Chờ cấu hình/triển khai và kiểm chứng theo môi trường thật |
 | Ngân sách, RPO/RTO, lưu giữ và trách nhiệm vận hành | Đề xuất cần PM/Sponsor/chủ dữ liệu chốt |
-| Kiên / Thái / PM review và ký | Chờ xác nhận, chưa có ngày ký cho bản này |
+| TV2 xác nhận hồ sơ môi trường/CI/CD | Trần Trung Kiên — đã xác nhận ngày 04/12/2026 bằng tên theo ủy quyền, xem cuối tài liệu |
+| Thái / PM review và ký | Chờ xác nhận riêng theo vai trò; chưa có ngày ký cho bản này |
 
 Phần hỗ trợ KD-02/KD-04/KD-09 gồm ranh giới khả thi kỹ thuật, nhu cầu hạ tầng/chi phí cần dự toán, rủi ro DB/backup và tác động migration/release. PM sử dụng các nội dung này để hoàn thiện Charter/Business case/PMP; D22 không tự thông qua Cổng khởi động hoặc các quyết định thay đổi trong D19.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

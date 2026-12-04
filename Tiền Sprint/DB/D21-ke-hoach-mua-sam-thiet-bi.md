@@ -18,10 +18,10 @@ Chuẩn bị phương án thiết bị để kiểm chứng nhập kho Serial/IM
 |---|---|
 | Bảng phân công tiền Sprint, “Theo người” dòng 26; “Phân chia công việc” dòng 16 | Kiên làm chính KD-10, 12 giờ cho cả D21/D22; An và Thái hỗ trợ. Yêu cầu danh sách thiết bị/ngân sách được duyệt là điều kiện nghiệm thu, không phải bằng chứng đã được duyệt |
 | [D09](../PM/D09.docx), đoạn 17–19, 59–67 | Gói kiến trúc/DB/security/CI do Kiên phụ trách; phối hợp Dev Lead cho đầu vào thiết bị |
-| [D12](../PM/D12.xlsx), sheet 1, E4:E13 | Baseline chi phí tổng 500.000.000 VND; chưa có dòng máy in hoặc scanner |
+| [D12 hiện hành](../PM/D12_Ke_Hoach_Quan_Ly_Chi_Phi_SASMS.xlsx); số đối chiếu trong hồ sơ lịch sử ngày 07/11/2026 | Hồ sơ lịch sử dùng mô hình 500.000.000 VND; baseline hiện hành theo D12/PM, số lịch sử không cấp quyền chi thiết bị |
 | [D19](../PM/D19.docx), đoạn 49–64; [D20](../PM/D20.docx), đoạn 34–36 | Nguồn ghi CR-TV4-W6-001 được duyệt 18/10/2026: hoãn máy in nhiệt 80 mm vật lý, dùng HTML/PDF và Browser Print Preview |
 | [D33](../BA/D33.docx), đoạn 166–172, KS41/KS45 | QR payload, model máy in, giao tiếp, driver và thiết bị thử còn là câu hỏi cần xác nhận |
-| [D34 FRS_V2](../../Sprint%200/BA/D34_FRS_V2_SASMS.docx), NFR-01; [D35](../../Sprint%200/BA/D35_Quy_tac_Serial_IMEI_SASMS.docx) | Tiêu chí đo QR và quy tắc định danh hiện hành; không suy tiêu chí nghiệm thu từ tốc độ scanner/SQL |
+| [D34 FRS_V2](../../Sprint%200/BA/D34%20%C4%90%E1%BA%B7c%20t%E1%BA%A3%20y%C3%AAu%20c%E1%BA%A7u%20ch%E1%BB%A9c%20n%C4%83ng%20FRS_V2.docx), NFR-01; [D35](../../Sprint%200/BA/D35%20Quy%20t%E1%BA%AFc%20%C4%91%E1%BB%8Bnh%20d%E1%BA%A1ng%20Serial-IMEI%20theo%20t%E1%BB%ABng%20h%C3%A3ng.docx) | Tiêu chí đo QR và quy tắc định danh hiện hành; không suy tiêu chí nghiệm thu từ tốc độ scanner/SQL |
 
 Nguồn được dùng làm dữ liệu truy vết. D33 được dẫn ở trên là bản câu hỏi khảo sát; kết quả khảo sát mô phỏng trong các bản BA bổ sung không thay cho kiểm kê hoặc thử thiết bị thật. Trạng thái và chữ ký trong hồ sơ PM cũ không phê duyệt ngầm cho D21 mới.
 
@@ -142,3 +142,16 @@ Sổ thiết bị cần có mã tài sản nội bộ, model/serial thật, hìn
 | Nhận và bàn giao | Người giao, người nhận thực tế | Chưa phát sinh biên bản |
 
 Kết quả bàn giao là kế hoạch D21 và bảng dự toán có điều kiện. Chữ ký ngân sách, báo giá, chứng từ mua/thuê, nhận tài sản và kết quả kiểm tra phần cứng chỉ được bổ sung khi có sự kiện và bằng chứng thật.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

@@ -5,28 +5,32 @@
 | **Đầu việc** | S4-14 — Hoàn thiện Release Plan, Cutover và Rollback; diễn tập khôi phục (24 giờ) |
 | **Phụ trách kỹ thuật** | Trần Trung Kiên — Architect / DBA |
 | **Chủ trì quản lý** | Trịnh Quốc An (PM / Scrum Master), Vũ Duy Thái (Fullstack Lead) |
-| **Kỳ kế hoạch / Hạn** | Sprint 4; Hạn hoàn thiện kế hoạch: **17/11/2026**; Ngày Go-Live: **20/11/2026** |
+| **Kỳ kế hoạch / Hạn** | Baseline Sprint 4: hạn 17/11/2026, mục tiêu Go-Live 20/11/2026; không phải ngày thực tế đã phát hành |
 | **Cột mốc mục tiêu** | **M6 — Full System Go-Live & Handover (20/11/2026)** |
 | **Phiên bản phát hành** | **SASMS Release v1.0.0 (Production Candidate)** |
+| **Trạng thái rà soát 04/12/2026** | **NO-GO Production** theo D94; lịch dưới đây chưa được xác nhận kích hoạt |
+| **Phạm vi TV2** | Kế hoạch kỹ thuật DB; chờ phê duyệt phát hành của PM/Sponsor và xác nhận QA/PO |
 
 ---
 
 ## 1. Mục tiêu và Căn cứ phát hành
 
-Văn bản D90 quy định toàn bộ lộ trình, điều kiện tiên quyết và các mốc triển khai đưa hệ thống Quản lý chuỗi siêu thị điện máy thông minh SASMS từ môi trường Staging lên vận hành chính thức trên môi trường Production (Go-Live).
+Văn bản D90 lưu lộ trình dự kiến và các điều kiện bắt buộc trước khi đưa SASMS từ Staging lên Production. Các ngày tháng 11 là baseline kế hoạch, không xác nhận đã deploy, đã Go-Live hoặc đã được Sponsor phê duyệt. D94/D131 là căn cứ kiểm tra quyết định hiện tại.
 
-### Căn cứ phát hành:
+### Căn cứ và hồ sơ bắt buộc trước phát hành:
 1. Bản phân công Sprint 4 tại [inputs/phan-cong-sprint-4.csv](inputs/phan-cong-sprint-4.csv).
-2. Kết quả kiểm thử E2E đạt tỷ lệ pass $\ge 95\%$ và không còn lỗi P1/P2 (D78).
-3. Báo cáo rà soát bảo mật D81 đạt 100% tiêu chí an toàn (0 High/Critical CVE).
-4. Biên bản nghiệm thu người dùng UAT có chữ ký đại diện thu ngân, thủ kho, kỹ thuật viên (D83).
-5. Biên bản cuộc họp Go/No-Go ngày 18/11/2026 thống nhất 100% quyết định phát hành (D94).
+2. Cần QA xác nhận E2E đạt tỷ lệ pass $\ge 95\%$, đóng/retest P1/P2 và cung cấp D78/Bug Log cùng phiên bản môi trường.
+3. Cần kết quả an ninh của phiên bản phát hành. [D81](D81-bao-cao-ra-soat-bao-mat.md) hiện lưu quét giới hạn ngày 21/11; không thay thế đánh giá hiện tại hoặc pentest/cloud.
+4. Cần D83 có kết quả UAT và chữ ký người có thẩm quyền; TV2 không ký thay người dùng/PO/Sponsor.
+5. Cần quyết định Go mới theo [D94 PM](../PM/D94_Bien_Ban_Go_No_Go_SASMS.docx). Hiện giữ **NO-GO Production**; không suy ra quyết định phát hành từ pipeline hoặc SQL test local.
+
+Baseline V008 có 41 bảng. Mã nguồn hiện tại đã có [V009](../../database/migrations/V009__ai_recommendation_events.sql) và [V010](../../database/migrations/V010__ai_interaction_ledger.sql), tổng 42 bảng. Nếu mở lại cửa sổ phát hành, phải chốt commit/tag, migration ledger đến V010, credential qua kênh bảo mật và lịch mới; không tái sử dụng lịch baseline như biên bản triển khai thực tế.
 
 ---
 
 ## 2. Phạm vi phiên bản phát hành v1.0.0
 
-Phiên bản v1.0.0 bao gồm đầy đủ 6 module nghiệp vụ tương ứng 16 User Stories chính thức:
+Phạm vi dự kiến của candidate v1.0.0 gồm 6 module dưới đây. Danh sách phạm vi không đồng nghĩa tất cả module đã được nghiệm thu:
 - **Module 1 (Quản trị danh mục & Kho):** Quản lý sản phẩm, định danh duy nhất Serial/IMEI theo quy tắc D35, nhập kho theo lô chống trùng.
 - **Module 2 (Bán lẻ tại quầy POS):** Tìm kiếm và khóa chọn Serial chống bán trùng (Two-phase locking), in hóa đơn nhiệt và tem QR bảo hành tức thì.
 - **Module 3 (AI Recommendation):** Gợi ý sản phẩm bán kèm (Cross-sell) với thời gian phản hồi < 3 giây và luồng dự phòng DB.
@@ -36,9 +40,9 @@ Phiên bản v1.0.0 bao gồm đầy đủ 6 module nghiệp vụ tương ứng 
 
 ---
 
-## 3. Lịch trình phát hành và Các mốc chuyển đổi (Release Milestones)
+## 3. Lịch trình baseline chưa kích hoạt (Release Milestones)
 
-| Thời gian (Giờ UTC+7) | Mốc công việc | Thành phần thực hiện | Tiêu chí hoàn thành mốc |
+| Thời gian dự kiến baseline (UTC+7) | Mốc công việc | Thành phần dự kiến | Tiêu chí cần xác nhận |
 |---|---|---|---|
 | **17/11/2026 17:00** | Chốt Release Candidate & Đóng mã nguồn | Toàn bộ nhóm | Merge toàn bộ PR vào `main`, gắn tag `v1.0.0-rc1` |
 | **18/11/2026 09:00** | Họp Hội đồng Go/No-Go | Sponsor, PM, Lead các bộ phận | Ký biên bản Go/No-Go (D94), phê duyệt mở cửa sổ phát hành |
@@ -59,8 +63,17 @@ Phiên bản v1.0.0 bao gồm đầy đủ 6 module nghiệp vụ tương ứng 
    - Pipeline CI/CD [.github/workflows/sprint4.yml](../../.github/workflows/sprint4.yml) trên `main` đạt trạng thái xanh (Success).
    - Bản sao lưu CSDL trước release đã được kiểm tra khôi phục thử thành công trên môi trường cô lập.
    - Tài khoản kết nối CSDL của Backend đã cấu hình chính xác nhóm `sasms_app`.
+   - Có D94 Go, UAT đã ký, QA retest và bằng chứng phê duyệt đúng commit/môi trường; hiện các điều kiện này chưa được TV2 xác nhận.
+   - Audit đặc quyền thực tế sau provision: [scripts/provision_staging_e2e.sql](../../scripts/provision_staging_e2e.sql) cấp DML trên mọi bảng, có thể phá ràng buộc V010 chỉ ghi ledger qua hàm. Cần xử lý và retest riêng trước mở cổng; đợt bổ sung tài liệu này không sửa provisioning/credential hoặc xác nhận đã rotate.
+   - Evidence restore DB hiện hành, thời gian chuyển đổi, grant runtime và giám sát phải được lưu cho chính môi trường release. [Evidence V010 của TV6](../AI/evidence/ds4-ai-event-store-validation.json) chỉ là local cô lập ngày 02/12.
 2. **Kế hoạch ứng phó rủi ro (Contingency Plan):**
-   - Nếu quá trình áp dụng migration CSDL thất bại: Kích hoạt quy trình quay lui Rollback CSDL về bản sao lưu trước đó trong vòng **15 phút**.
+   - Nếu migration thất bại: dừng ghi, đánh giá ledger và phục hồi archive đã kiểm tra vào DB mới theo D91. **15 phút là mục tiêu kế hoạch**, chưa có phép đo xác nhận thời gian rollback Production.
    - Nếu Backend không thể kết nối hoặc lỗi dịch vụ: Kích hoạt Rollback phiên bản container trên AWS App Runner về phiên bản trước đó.
    - Chi tiết phương án ứng phó được quy định cụ thể tại văn bản [D91 — Kế hoạch Cutover và Rollback](D91-ke-hoach-cutover-va-rollback.md).
+
+## 5. Xác nhận người lập/rà soát DB
+
+**Người xác nhận: Trần Trung Kiên — TV2, Architect / DBA.**
+**Ký ghi tên theo ủy quyền của TV2: Trần Trung Kiên.**
+**Ngày: 04/12/2026 (UTC+7).** Xác nhận lập và rà soát kế hoạch kỹ thuật DB; không ký thay QA/PO/PM/Sponsor, không xác nhận lịch baseline đã kích hoạt hoặc Production đã được duyệt.
 

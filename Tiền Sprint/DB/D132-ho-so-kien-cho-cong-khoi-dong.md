@@ -9,7 +9,7 @@
 | Ngày chuẩn bị bản bổ sung | 07/11/2026 |
 | Phiên bản / ngày rà soát | 1.1 — 20/11/2026; cập nhật truy vết evidence, không ghi thêm lượt test hoặc chữ ký |
 | Nhánh nguồn bản gốc | `Kien`; phiên bản được review phải ghi commit thực tế, không suy theo tên nhánh cũ |
-| Trạng thái ký | Chờ review và chữ ký thật cho phiên bản mới |
+| Trạng thái ký | TV2 xác nhận hồ sơ ngày 04/12/2026 bằng tên theo ủy quyền; review của các bên và quyết định gate còn chờ |
 
 ## 1. Phạm vi review
 
@@ -70,10 +70,24 @@ Bản trước dẫn đường dẫn summary/log này cho lần **07/11, Postgre
 
 | Phạm vi ký / xác nhận | Người dự kiến theo vai trò | Trạng thái |
 |---|---|---|
-| Tính phù hợp thiết bị/môi trường/dữ liệu | Kiên; Thái review khả năng tích hợp | Chờ review dự án |
+| Nội dung hồ sơ thiết bị/môi trường/dữ liệu do TV2 lập | Trần Trung Kiên — TV2 | Đã xác nhận hồ sơ ngày 04/12/2026; chữ ký ghi tên theo ủy quyền ở cuối tài liệu |
+| Khả năng tích hợp và kiểm nhận thực tế thiết bị/môi trường | Thái; các bên kiểm nhận thực tế | Chờ review/kiểm nhận; xác nhận hồ sơ của TV2 chưa chứng minh đã có thiết bị hoặc môi trường được nghiệm thu |
 | Phạm vi và tiêu chí nghiệp vụ | Huy / PO | Chờ xác nhận |
 | Kiểm nhận/test và hồ sơ chất lượng | Phát / QA | Chờ xác nhận |
 | Tích hợp kế hoạch và trình gate | An / PM | Chờ review/ký |
 | Cho phép triển khai và ngân sách | Sponsor có danh tính được xác minh | Chờ quyết định/ký |
 
 PM đính kèm các Charter/Scope, lịch, chi phí, nguồn lực, RACI và rủi ro đã ký khi ban hành D132. Hồ sơ Kiên không tự thay thế các chữ ký đó hoặc tạo một sự kiện họp lịch sử.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

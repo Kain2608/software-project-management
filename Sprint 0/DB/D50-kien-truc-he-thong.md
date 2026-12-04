@@ -20,7 +20,7 @@ Thiết kế phục vụ hệ thống siêu thị điện máy SASMS với kho t
 | [D08](../PM/D08.docx), mục 2, 3 và 5 | Giao dịch checkout atomic; AI timeout/fallback; bản MVP ưu tiên kho/POS | Backend, phạm vi máy in và lịch trình khác D05/D06/D33 |
 | [D33](../BA/D33.docx), KS35–KS46 | Cần xác nhận phân quyền, lưu giữ, QR, kiểm kê, thanh toán và in | Là bộ câu hỏi, chưa có câu trả lời hoặc người xác nhận thực tế |
 | Bảng phân công Sprint 0, S0-17/18/21 | D50, D51, D54, D57 là đầu ra của Kiên | Ghi nhận nguồn phân công lịch sử, không tự chứng minh nghiệm thu |
-| [D34 FRS](../BA/D34_FRS_V2_SASMS.docx), [D35](../BA/D35_Quy_tac_Serial_IMEI_SASMS.docx), [D22 tiền Sprint](../../Ti%E1%BB%81n%20Sprint/DB/D22-ke-hoach-moi-truong-va-CICD.md) | Đã có trong repo; quy tắc nghiệp vụ, định danh, môi trường và CI/backup | V003…V005 hiện thực phần DB; xác nhận triển khai ứng dụng và ký gate vẫn cần người sở hữu |
+| [D34 FRS](../BA/D34%20%C4%90%E1%BA%B7c%20t%E1%BA%A3%20y%C3%AAu%20c%E1%BA%A7u%20ch%E1%BB%A9c%20n%C4%83ng%20FRS_V2.docx), [D35](../BA/D35%20Quy%20t%E1%BA%AFc%20%C4%91%E1%BB%8Bnh%20d%E1%BA%A1ng%20Serial-IMEI%20theo%20t%E1%BB%ABng%20h%C3%A3ng.docx), [D22 tiền Sprint](../../Ti%E1%BB%81n%20Sprint/DB/D22-ke-hoach-moi-truong-va-CICD.md) | Đã có trong repo; quy tắc nghiệp vụ, định danh, môi trường và CI/backup | V003…V005 hiện thực phần DB; xác nhận triển khai ứng dụng và ký gate vẫn cần người sở hữu |
 
 Mọi nội dung ghi **đề xuất** ở dưới cần BA/PM/Dev Lead review cùng D34/D35/D22 đã có. Lựa chọn source quan sát được không tự là baseline được phê duyệt. Không suy diễn trạng thái ký trong một tài liệu PM thành phê duyệt phiên bản D50 này.
 
@@ -220,6 +220,19 @@ Review cần kiểm tra: các miền có chủ sở hữu; kho/POS có transacti
 
 | Người / vai trò | Phạm vi | Trạng thái phiên bản 1.2 | Căn cứ / việc còn chờ |
 | --- | --- | --- | --- |
-| Trần Trung Kiên — Architect / DBA | Kiến trúc, dữ liệu và quyền DB runtime | Đã cập nhật tài liệu; chờ review/ký | Rà soát 20/11/2026, không tạo chữ ký nghiệm thu mới |
+| Trần Trung Kiên — Architect / DBA | Hồ sơ kiến trúc, dữ liệu và quyền DB runtime do TV2 lập | Đã xác nhận hồ sơ ngày 04/12/2026 bằng tên theo ủy quyền | Xem khối xác nhận cuối tài liệu; phê duyệt của Dev Lead/PM và nghiệm thu hệ thống còn chờ |
 | Vũ Duy Thái — Dev Lead | Khả năng hiện thực, toolchain và triển khai | Chờ review/ký phiên bản hiện hành | Hồ sơ TV4 ghi lịch sử A1/B1/C2; B1 Java 26 trong nguồn cũ khác source Java 25 hiện tại |
 | Trịnh Quốc An — PM | Phạm vi, vận hành, mốc M1 | Chờ xác nhận phiên bản/baseline được duyệt | [Báo cáo TV4 Phase 2](../Fullstack/TV4/TV4_PHASE2_SOURCE_INTEGRATION_REPORT.md) ghi PM đồng ý A1/B1/C2 theo thông tin đã cung cấp; không dùng nó làm chữ ký cho D50 sửa ngày 20/11 |
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

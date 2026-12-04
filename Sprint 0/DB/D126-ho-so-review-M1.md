@@ -10,7 +10,7 @@
 | Người phụ trách phần hồ sơ | Trần Trung Kiên — Architect / DBA |
 | Nhánh công việc | `Kien` |
 | Rà soát hồ sơ | 20/11/2026 trên source đã đồng bộ main; nhánh Kien là provenance của bản gốc |
-| Trạng thái | Chờ review; chưa có quyết định gate hoặc chữ ký cho phiên bản dựng lại |
+| Trạng thái | TV2 xác nhận hồ sơ ngày 04/12/2026 bằng tên theo ủy quyền; review của các bên và quyết định gate còn chờ |
 
 Ngày của mốc trong nguồn không phải ngày ký hồ sơ mới. Không suy ra có cuộc họp, người tham dự hoặc việc phê duyệt mới từ trạng thái “đã phê duyệt” trong các tài liệu PM trước đây.
 
@@ -91,13 +91,27 @@ Xuất kho ngoài xuất bán, đổi trả/hoàn tiền và các quy trình nâ
 | Điều kiện / người xử lý / hạn xử lý | Chờ review |
 | Liên kết biên bản chính thức | PM bổ sung sau khi ban hành |
 
-## 7. Mẫu xác nhận — toàn bộ chữ ký đang chờ
+## 7. Xác nhận của TV2 và các bên còn chờ
 
 | Phạm vi xác nhận | Vai trò / người xác nhận dự kiến | Trạng thái / ngày / chữ ký |
 |---|---|---|
 | Thiết kế kiến trúc D50 | Vũ Duy Thái — Dev Lead; Trịnh Quốc An — PM | Chờ review và ký; chưa có ngày |
-| Thiết kế DB và SQL D51/D57 | Trần Trung Kiên; Nguyễn Quang Huy; Sponsor theo phân công | Chờ review và ký; chưa có ngày |
-| Bảo mật và phân quyền D54 | Trần Trung Kiên; Trịnh Quốc An | Chờ review và ký; chưa có ngày |
+| Hồ sơ thiết kế DB, SQL D51/D57 và bảo mật D54 do TV2 lập | Trần Trung Kiên — TV2 | Đã xác nhận hồ sơ ngày 04/12/2026; chữ ký ghi tên theo ủy quyền ở cuối tài liệu |
+| Nghiệm thu thiết kế DB và SQL D51/D57 | Nguyễn Quang Huy; Sponsor theo phân công | Chờ review và ký; chưa có ngày |
+| Review bảo mật và phân quyền D54 | Trịnh Quốc An — PM | Chờ review và ký; chưa có ngày |
 | Quality Gate M1 chính thức | Huy, Kiên, PM, Sponsor theo bảng phân công | Chờ cuộc review và biên bản chính thức |
 
 Không điền chữ ký thay người khác, không ghi thành viên đã dự họp khi chưa có bằng chứng, và không dùng lời phê duyệt trong hồ sơ cũ để phê duyệt ngầm cho phiên bản mới.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

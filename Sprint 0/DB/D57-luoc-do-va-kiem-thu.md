@@ -53,4 +53,17 @@ Thanh toán CAPTURED chỉ do backend ghi sau xác thực tiền. `confirmed_by`
 - Chưa có kiểm thử HTTP/E2E, VietQR provider/webhook, AI thực, thiết bị camera hoặc máy in.
 - Chưa có worker TTL giữ hàng/outbox, hoàn tiền, điều chuyển kho, duyệt điều chỉnh, định tuyến giao lắp hoặc vòng đời bảo hành đầy đủ.
 - Đã có diễn tập logical backup/restore DB cô lập trong [hồ sơ tiền Sprint](../../Ti%E1%BB%81n%20Sprint/DB/evidence/environment-summary.json); kết quả đó thuộc schema/hash/ngày chạy riêng. RPO/RTO Prod, PITR và phục hồi hạ tầng thật vẫn cần phê duyệt và diễn tập phù hợp.
-- Review/ký duyệt của Kiên, Huy, Thái, PM/Sponsor và quyết định Quality Gate M1 vẫn chờ người có thẩm quyền.
+- TV2 xác nhận hồ sơ ngày 04/12/2026 bằng tên theo ủy quyền ở cuối tài liệu. Review/ký duyệt của Huy, Thái, PM/Sponsor và quyết định Quality Gate M1 còn chờ người có thẩm quyền.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

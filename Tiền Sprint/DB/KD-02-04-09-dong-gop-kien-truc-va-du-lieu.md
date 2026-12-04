@@ -45,7 +45,7 @@ Kiến trúc mục tiêu có ranh giới dịch vụ rõ, nhưng triển khai DB
 
 | Nguồn | Số liệu trong nguồn | Đánh giá của Kiên |
 |---|---|---|
-| [D12](../PM/D12.xlsx), sheet 1 E4:E12 | Nhân sự 460,8 triệu; cloud 15 triệu; AI 8 triệu; dự phòng 16,2 triệu; tổng 500 triệu VNĐ | Tổng các dòng khớp 500 triệu. Chưa có dòng phần cứng riêng; chi thiết bị cần được PM/Sponsor quyết định nguồn và cập nhật baseline |
+| [D12 hiện hành](../PM/D12_Ke_Hoach_Quan_Ly_Chi_Phi_SASMS.xlsx); số đối chiếu trong hồ sơ lịch sử ngày 07/11/2026 | Hồ sơ lịch sử ghi nhân sự 460,8 triệu; cloud 15 triệu; AI 8 triệu; dự phòng 16,2 triệu; tổng 500 triệu VNĐ | Đây là số lịch sử, không thay baseline D12 hiện hành; nguồn chi thiết bị do PM/Sponsor quyết định và cập nhật |
 | [D09](../PM/D09.docx), mục WBS; [D13](../PM/D13.docx), đoạn 39–43 | 5.220 giờ công; Kiến trúc/DB 720 giờ | Là mô hình các phòng ban/nhóm chuyên viên được đại diện; không mặc định sáu cá nhân có thể làm đủ số giờ này |
 | [D08](../PM/D08.docx), mục 3.2; [D20](../PM/D20.docx), đoạn 77 | Mô hình Lean $100–150, sáu thành viên, 540 giờ | Là quy mô/tập chi phí khác; không cộng trực tiếp USD vào VNĐ hoặc coi 540 giờ bằng 5.220 giờ |
 | Workbook tiền Sprint, “Theo người” dòng 26 | Kiên 12 giờ cho KD-10 | Là ước lượng nhiệm vụ chuẩn bị D21/D22 của trưởng bộ phận; không thay tổng effort DB/cloud toàn dự án |
@@ -89,4 +89,17 @@ An dùng D21 cho phụ thuộc thiết bị và nguồn chi; D22 cho môi trư�
 - Kỳ tiền Sprint kết thúc 18/09/2026; D19 đoạn 54–64 mô tả CR ngày 14/10 và quyết định 18/10. Quyết định đó là cập nhật sau kỳ, không thể dùng làm chữ ký hoặc quyết định mua sắm đã có tháng 9.
 - D20 đoạn 44–46 gọi 18/09 là “Sprint 0 Baseline Sign-off”; [D11](../PM/D11.docx), đoạn 8–12, đặt M1 ngày 25/09. Workbook tách Cổng khởi động 18/09 khỏi M1; PM cần giữ rõ hai cổng.
 - D06 có Sponsor “Nguyễn Văn A”; D20 dùng “Giảng viên phụ trách / Vendora Retail Group”. Cần danh tính và quyền ký thật, không tự chọn một tên để lấp ô chữ ký.
-- Tài liệu PM có lời “đã phê duyệt”, nhưng chưa có bằng chứng ký cho D21/D22 và phần bổ sung ngày 07/11. [Hồ sơ D132](D132-ho-so-kien-cho-cong-khoi-dong.md) giữ các ô review/quyết định chờ người có thẩm quyền.
+- Tài liệu PM có lời “đã phê duyệt”, nhưng chưa có bằng chứng PM/Sponsor ký duyệt D21/D22 và phần bổ sung ngày 07/11. TV2 xác nhận phần hồ sơ do mình lập ngày 04/12/2026 ở cuối tài liệu; [hồ sơ D132](D132-ho-so-kien-cho-cong-khoi-dong.md) giữ các ô review/quyết định của các bên còn chờ người có thẩm quyền.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.

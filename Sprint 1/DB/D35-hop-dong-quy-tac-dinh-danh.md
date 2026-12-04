@@ -1,6 +1,6 @@
 # D35 — Hợp đồng DB cho Serial/IMEI
 
-Phần Trần Trung Kiên — Architect / DBA, rà soát tài liệu **20/11/2026** trên nguồn `main` tại `6544a00`; SQL/evidence hiện hành được kiểm ngày **17/11/2026**. Căn cứ chính là [D35 BA](../../Sprint%200/BA/D35_Quy_tac_Serial_IMEI_SASMS.docx), SER-01…10 và BSL BA 01, [D34 FRS](../../Sprint%200/BA/D34_FRS_V2_SASMS.docx) BR-01; đối chiếu [D71](../Tester/D71_Bo_Test_Case_Kho_QR_SASMS_v1.2.docx), [D80](../Tester/D80_So_loi_Bug_Log_SASMS.docx) và [bàn giao Fullstack](../Fullstack/TV4/SPRINT1_IMPLEMENTATION_REPORT.md).
+Phần Trần Trung Kiên — Architect / DBA, rà soát tài liệu **20/11/2026** trên nguồn `main` tại `6544a00`; SQL/evidence hiện hành được kiểm ngày **17/11/2026**. Căn cứ chính là [D35 BA](../../Sprint%200/BA/D35%20Quy%20t%E1%BA%AFc%20%C4%91%E1%BB%8Bnh%20d%E1%BA%A1ng%20Serial-IMEI%20theo%20t%E1%BB%ABng%20h%C3%A3ng.docx), SER-01…10 và BSL BA 01, [D34 FRS](../../Sprint%200/BA/D34%20%C4%90%E1%BA%B7c%20t%E1%BA%A3%20y%C3%AAu%20c%E1%BA%A7u%20ch%E1%BB%A9c%20n%C4%83ng%20FRS_V2.docx) BR-01; đối chiếu [D71](../Tester/D71_Bo_Test_Case_Kho_QR_SASMS_v1.2.docx), [D80](../Tester/D80_So_loi_Bug_Log_SASMS.docx) và [bàn giao Fullstack](../Fullstack/TV4/SPRINT1_IMPLEMENTATION_REPORT.md).
 
 Đây là hợp đồng kỹ thuật hiện hành V003…V005. Phương án uppercase/100 ký tự/một IMEI trong DEC-03/04 của [D53 Fullstack](../../Sprint%200/Fullstack/TV4/docs/sprint0/d53/D53_DECISION_REGISTER.md) mô tả lựa chọn trước V003 và chưa được sổ quyết định đánh dấu thay thế; không áp phương án đó vào dữ liệu mới. Việc đồng bộ quyết định và ký duyệt nghiệp vụ cần người sở hữu xác nhận, không được suy từ nhãn APPROVED cũ.
 
@@ -40,3 +40,16 @@ Tra cứu theo registry và khóa chọn thiết bị là hai giao thức khác 
 [Provisioning](../../scripts/provision_d35_rules.sql) yêu cầu đủ product_id, profile_code, requires_imei, approved_by, approved_at, source_reference từ hồ sơ phê duyệt thật. Thiếu tham số dừng lỗi; approver phải active và có catalog.write toàn chuỗi. Không đổi hãng DEMO, không tự đặt user demo/ngày hiện tại hoặc áp regex toàn hãng. Chạy lại đúng hồ sơ là no-op; cấu hình khác cần thay đổi version đã review. identifier_rules V002 giữ làm lịch sử, không được suy thành profile mới.
 
 [SQL regression](../../database/tests/sprint2/identifiers_and_leases.sql) và [validator](../../scripts/validate_sprint2.py) kiểm raw/case/biên/Luhn/multi-slot/rollback/retry/profile/lịch sử và lease. Đọc [summary theo hash nguồn](../../database/evidence/sprint2/summary.json). Kết quả DB không tự đóng bug D80 hoặc thay chữ ký BA/PM/QA.
+
+
+## Xác nhận hồ sơ của TV2 — 04/12/2026
+
+Trần Trung Kiên xác nhận rà soát và bàn giao phần nội dung kiến trúc/DB của tài liệu này theo nguồn tích hợp `c89a5734a7c47bc1b3e70935dd92b67217b22789`. Các mốc kế hoạch, snapshot và kết quả kỹ thuật lịch sử tiếp tục áp dụng đúng ngày, phiên bản và giới hạn đã nêu; lượt xác nhận này không tạo kết quả kiểm thử mới.
+
+Xác nhận của TV2 chỉ áp dụng cho hồ sơ do mình lập. Người nhận, Fullstack, BA/PO, QA, PM và Sponsor xác nhận riêng các phần thuộc trách nhiệm của họ; các điều kiện mở, quyết định gate và nghiệm thu hệ thống giữ nguyên theo bằng chứng. Danh mục bàn giao hiện tại đọc tại [hồ sơ tổng TV2](../../Sprint%204/DB/TV2-danh-muc-ban-giao-va-xac-nhan.md).
+
+**Chữ ký (ghi tên theo ủy quyền): Trần Trung Kiên**
+
+**Vai trò:** TV2 — Architect / DBA, Nhóm 5.
+
+**Ngày xác nhận:** 04/12/2026 (UTC+7); ghi tên theo ủy quyền của người dùng trong phiên làm việc, không hồi tố chữ ký về kỳ Sprint.
