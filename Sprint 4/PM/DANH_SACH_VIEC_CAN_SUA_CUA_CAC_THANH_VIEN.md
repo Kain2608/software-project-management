@@ -55,9 +55,9 @@ Khi chỉnh sửa hoặc tạo mới bất kỳ tài liệu nào, toàn nhóm ph
 
 | Ưu tiên | Hạng mục cần sửa / bổ sung | File / Vị trí liên quan | Tiêu chí hoàn thành (DoD) |
 | :---: | :--- | :--- | :--- |
-| **P0** | **Chạy lại E2E toàn hệ thống 6 module & cập nhật `D78`, `D80` Sprint 4** | `Sprint 4/Test/D78_Bao_Cao_Kiem_Thu_E2E_Toan_He_Thong_SASMS.docx` & tạo mới `Sprint 4/Test/D80_So_Loi_Bug_Log_Sprint_4.docx` | Sau khi TV4/TV2/TV6 đóng hết lỗi High/P1 và có Staging sạch + OIDC FE: chạy đủ 6 module đạt pass rate $\ge 95\%$, 0 P1/P2 OPEN, cập nhật D78 từ NO-GO sang PASS kèm log/screenshot. |
+| **P0** | **Chạy lại E2E toàn hệ thống 6 module & cập nhật `D78`, `D80` Sprint 4** | `Sprint 4/Test/D78_Bao_Cao_Kiem_Thu_E2E_Toan_He_Thong_SASMS.docx` và [D80 Sprint 4](../Test/D80_So_Loi_Bug_Log_Sprint_4.docx) đã có bản tổng hợp, chờ QA ký | Sau khi TV4/TV2/TV6 đóng hết lỗi High/P1 và có Staging sạch + OIDC FE: chạy đủ 6 module đạt pass rate $\ge 95\%$, 0 P1/P2 OPEN, cập nhật D78 từ NO-GO sang PASS kèm log/screenshot. |
 | **P1** | **Hoàn thiện báo cáo hiệu năng AI `D79` từ Dự thảo v0.1** | `Sprint 2/Tester/D79_Bao_Cao_Kiem_Thu_Hieu_Nang_Va_Tai_AI.docx` | Bổ sung JSON/log chi tiết benchmark 100 req / 50 worker trên PostgreSQL 16 thật, đối chiếu `p95 < 3s`, fallback rate và kết quả xác minh `ISS-003`; chuyển sang bản chính thức có chữ ký. |
-| **P1** | **D18 và D93 đã có; còn thiếu D02** | D18 v1.0 và [D93 v0.1](../Test/D93_Ke_hoach_va_Tai_lieu_Dao_tao_SASMS_v0.1.md) | D18 chờ phê duyệt riêng. D93 chờ tổ chức và minh chứng. D02 cần biên bản gốc hoặc xác nhận của người dự họp. |
+| **P1** | **D02, D18 và D93 đã có bản hồ sơ** | D18 v1.0 và [D93 v0.1](../Test/D93_Ke_hoach_va_Tai_lieu_Dao_tao_SASMS_v0.1.md) | D18 chờ phê duyệt riêng. D93 chờ tổ chức và minh chứng. D02 v0.1 chờ đối chiếu biên bản gốc và chữ ký người dự họp. |
 | **P1** | **Hoàn thiện kiểm kê thực tế trên Biên bản bàn giao `D95`** | `Sprint 4/Test/D95_Bien_Ban_Ban_Giao_He_Thong_SASMS.docx` | Điền thực tế URL repo, commit SHA, phiên bản DB/build, danh mục tài liệu đã giao và tick đúng trạng thái từng mục *(hiện tất cả đang để trống `☐ Chưa bàn giao`)*. |
 | **P2** | **Chuẩn hóa bản nộp giảng viên `D143`** | `Nhom_5_Bao_cao_Chi_Tiet.docx` *(PM đã đồng bộ Nhóm 5, TV1–TV6, 1 tỷ VNĐ, 16 US & trạng thái 24/11)* | Rà soát lần cuối phần kiểm thử và đóng gói bản nộp đúng mã `D143` nếu giảng viên yêu cầu. |
 
@@ -89,5 +89,5 @@ Khi chỉnh sửa hoặc tạo mới bất kỳ tài liệu nào, toàn nhóm ph
 
 1. **Bước 1 (`TV2` Kiên + `TV5` Huy):** Kiên dọn mật khẩu PR #52 và cấp Staging PG 16 sạch; Huy chốt 3 câu hỏi `Q-S2-01..03` và ranh giới `FR-10`.
 2. **Bước 2 (`TV4` Thái + `TV6` Vũ):** Sửa các lỗi High/P1 (`BUG-D72-R1-01/02`, `BUG-D73-01`, `BUG-D74-03`, `BUG-D74-R1-01`) và nối OIDC vào `frontend/src/main.jsx`; Vũ chạy đối soát PG 16 & chụp ảnh Dashboard.
-3. **Bước 3 (`TV3` Phát + `TV5` Huy):** Phát chạy lại `D78` E2E, chốt `D79`, cập nhật `D80`/`D95` bổ sung `D02`, trình duyệt `D18` và tổ chức đào tạo theo `D93`; Huy chạy & ký `D83` UAT cùng `D122–D125`.
+3. **Bước 3 (`TV3` Phát + `TV5` Huy):** Phát chạy lại `D78` E2E, chốt `D79`, cập nhật `D80`/`D95` xác nhận `D02`, trình duyệt `D18` và tổ chức đào tạo theo `D93`; Huy chạy & ký `D83` UAT cùng `D122–D125`.
 4. **Bước 4 (`TV1` An — PM):** Mở lại phiên họp Go/No-Go cập nhật **`D94` $\rightarrow$ `GO`**, cập nhật **`D131`/`D142`/`D144`** và kích hoạt giải ngân phần bảo lưu `255.000.000 VNĐ` cùng kế hoạch Hypercare 3 ngày `D100`.
